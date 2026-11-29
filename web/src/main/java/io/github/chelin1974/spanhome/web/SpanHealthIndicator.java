@@ -23,17 +23,17 @@ public class SpanHealthIndicator implements HealthIndicator {
   private final SpanHomeBridge bridge;
   private final BridgeStatus status;
 
-  public SpanHealthIndicator(SpanHomeBridge bridge, BridgeStatus status) {
+  public SpanHealthIndicator(final SpanHomeBridge bridge, final BridgeStatus status) {
     this.bridge = bridge;
     this.status = status;
   }
 
   @Override
   public Health health() {
-    String advertisementFailure = bridge.advertisementFailure().orElse(null);
-    boolean healthy = status.isRunning() && advertisementFailure == null;
+    final var advertisementFailure = bridge.advertisementFailure().orElse(null);
+    final var healthy = status.isRunning() && advertisementFailure == null;
 
-    Health.Builder builder = healthy ? Health.up() : Health.down();
+    final Health.Builder builder = healthy ? Health.up() : Health.down();
     builder.withDetail("running", status.isRunning());
     builder.withDetail("discoverable", advertisementFailure == null);
     status.problem().ifPresent(problem -> builder.withDetail("problem", problem));

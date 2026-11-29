@@ -36,9 +36,9 @@ class MdnsWatchdogTest {
     @Test
     @DisplayName("tolerates a blip rather than restarting over a DHCP renew")
     void oneFailureIsNotFatal() {
-      StubProbe probe = new StubProbe();
-      List<String> deaths = new ArrayList<>();
-      MdnsWatchdog watchdog = new MdnsWatchdog(probe, deaths::add, 3);
+      final var probe = new StubProbe();
+      final var deaths = new ArrayList<String>();
+      final var watchdog = new MdnsWatchdog(probe, deaths::add, 3);
 
       probe.fail = true;
       watchdog.runProbe();
@@ -50,9 +50,9 @@ class MdnsWatchdogTest {
     @Test
     @DisplayName("declares the advertisement dead after enough consecutive failures")
     void repeatedFailuresAreFatal() {
-      StubProbe probe = new StubProbe();
-      List<String> deaths = new ArrayList<>();
-      MdnsWatchdog watchdog = new MdnsWatchdog(probe, deaths::add, 3);
+      final var probe = new StubProbe();
+      final var deaths = new ArrayList<String>();
+      final var watchdog = new MdnsWatchdog(probe, deaths::add, 3);
 
       probe.fail = true;
       watchdog.runProbe();
@@ -61,7 +61,7 @@ class MdnsWatchdogTest {
 
       assertFalse(watchdog.isHealthy());
       assertTrue(watchdog.deadReason().isPresent());
-      String reason = watchdog.deadReason().orElseThrow();
+      final var reason = watchdog.deadReason().orElseThrow();
       assertTrue(reason.contains("224.0.0.251"), reason);
       assertTrue(reason.contains("No route to host"), reason);
       assertEquals(1, deaths.size());
@@ -70,8 +70,9 @@ class MdnsWatchdogTest {
     @Test
     @DisplayName("a success resets the run, so intermittent failures never add up")
     void successResetsTheCount() {
-      StubProbe probe = new StubProbe();
-      MdnsWatchdog watchdog = new MdnsWatchdog(probe, reason -> {}, 3);
+      final var probe = new StubProbe();
+      final var watchdog = new MdnsWatchdog(probe, reason -> {
+      }, 3);
 
       probe.fail = true;
       watchdog.runProbe();
@@ -90,12 +91,13 @@ class MdnsWatchdogTest {
     @Test
     @DisplayName("stops probing once dead, since JmDNS does not come back")
     void stopsProbingOnceDead() {
-      StubProbe probe = new StubProbe();
-      MdnsWatchdog watchdog = new MdnsWatchdog(probe, reason -> {}, 1);
+      final var probe = new StubProbe();
+      final var watchdog = new MdnsWatchdog(probe, reason -> {
+      }, 1);
 
       probe.fail = true;
       watchdog.runProbe();
-      int sendsWhenDeclaredDead = probe.sends;
+      final var sendsWhenDeclaredDead = probe.sends;
       watchdog.runProbe();
       watchdog.runProbe();
 
@@ -105,12 +107,13 @@ class MdnsWatchdogTest {
     @Test
     @DisplayName("a probe that throws unchecked is still a probe failure")
     void runtimeExceptionsCount() {
-      MdnsWatchdog watchdog =
+      final var watchdog =
           new MdnsWatchdog(
               () -> {
                 throw new IllegalStateException("socket closed");
               },
-              reason -> {},
+              reason -> {
+              },
               1);
 
       watchdog.runProbe();
@@ -127,9 +130,9 @@ class MdnsWatchdogTest {
     @Test
     @DisplayName("fires once, however many times the failure is reported")
     void firesOnce() {
-      StubProbe probe = new StubProbe();
-      List<String> deaths = new ArrayList<>();
-      MdnsWatchdog watchdog = new MdnsWatchdog(probe, deaths::add, 1);
+      final var probe = new StubProbe();
+      final var deaths = new ArrayList<String>();
+      final var watchdog = new MdnsWatchdog(probe, deaths::add, 1);
 
       probe.fail = true;
       watchdog.runProbe();
@@ -142,9 +145,9 @@ class MdnsWatchdogTest {
     @Test
     @DisplayName("a listener that throws does not stop the failure being recorded")
     void listenerFailureIsContained() {
-      StubProbe probe = new StubProbe();
-      AtomicBoolean called = new AtomicBoolean();
-      MdnsWatchdog watchdog =
+      final var probe = new StubProbe();
+      final var called = new AtomicBoolean();
+      final var watchdog =
           new MdnsWatchdog(
               probe,
               reason -> {
@@ -168,19 +171,19 @@ class MdnsWatchdogTest {
     @Test
     @DisplayName("is a well-formed single-question PTR query")
     void isWellFormed() {
-      byte[] query = MdnsWatchdog.ptrQuery("_hap._tcp.local.");
+      final var query = MdnsWatchdog.ptrQuery("_hap._tcp.local.");
 
       // Header: id 0, flags 0, exactly one question, no records.
-      for (int i = 0; i <= 4; i++) {
+      for (var i = 0; i <= 4; i++) {
         assertEquals(0, query[i], "header byte " + i + " should be zero");
       }
       assertEquals(1, query[5], "QDCOUNT should be 1");
-      for (int i = 6; i < 12; i++) {
+      for (var i = 6; i < 12; i++) {
         assertEquals(0, query[i], "record counts must be zero at byte " + i);
       }
 
       // Name: length-prefixed labels, terminated by a zero byte.
-      String name = new String(query, 12, query.length - 12, StandardCharsets.US_ASCII);
+      final var name = new String(query, 12, query.length - 12, StandardCharsets.US_ASCII);
       assertTrue(name.contains("_hap"), name);
       assertTrue(name.contains("_tcp"), name);
       assertTrue(name.contains("local"), name);

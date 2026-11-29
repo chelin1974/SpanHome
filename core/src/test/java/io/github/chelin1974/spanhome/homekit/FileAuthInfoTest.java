@@ -34,7 +34,7 @@ class FileAuthInfoTest {
 
   @Test
   void createsAFreshIdentityWhenThereIsNoFile() {
-    FileAuthInfo info = FileAuthInfo.loadOrCreate(state());
+    final var info = FileAuthInfo.loadOrCreate(state());
 
     assertNotNull(info.getPin());
     assertNotNull(info.getMac());
@@ -44,11 +44,11 @@ class FileAuthInfoTest {
 
   @Test
   void keepsTheIdentityAcrossReloads() {
-    FileAuthInfo first = FileAuthInfo.loadOrCreate(state());
-    String pin = first.getPin();
-    String mac = first.getMac();
+    final var first = FileAuthInfo.loadOrCreate(state());
+    final var pin = first.getPin();
+    final var mac = first.getMac();
 
-    FileAuthInfo second = FileAuthInfo.loadOrCreate(state());
+    final var second = FileAuthInfo.loadOrCreate(state());
 
     assertEquals(pin, second.getPin());
     assertEquals(mac, second.getMac());
@@ -56,17 +56,17 @@ class FileAuthInfoTest {
 
   @Test
   void keepsPairedControllersAcrossReloads() {
-    FileAuthInfo first = FileAuthInfo.loadOrCreate(state());
+    final var first = FileAuthInfo.loadOrCreate(state());
     first.createUser("controller-1", new byte[] {1, 2, 3});
 
-    FileAuthInfo second = FileAuthInfo.loadOrCreate(state());
+    final var second = FileAuthInfo.loadOrCreate(state());
 
     assertTrue(second.hasUser());
     assertEquals(List.of("controller-1"), List.copyOf(second.listUsers()));
     assertArrayEqualsBase64(new byte[] {1, 2, 3}, second.getUserPublicKey("controller-1"));
   }
 
-  private static void assertArrayEqualsBase64(byte[] expected, byte[] actual) {
+  private static void assertArrayEqualsBase64(final byte[] expected, final byte[] actual) {
     assertEquals(java.util.Arrays.toString(expected), java.util.Arrays.toString(actual));
   }
 
@@ -79,7 +79,7 @@ class FileAuthInfoTest {
   void treatsAnEmptyFileAsNoStateYet() throws IOException {
     Files.writeString(state(), "");
 
-    FileAuthInfo info = FileAuthInfo.loadOrCreate(state());
+    final var info = FileAuthInfo.loadOrCreate(state());
 
     assertNotNull(info.getPin());
     assertFalse(info.hasUser());
@@ -90,7 +90,7 @@ class FileAuthInfoTest {
   void treatsAWhitespaceOnlyFileAsNoStateYet() throws IOException {
     Files.writeString(state(), "   \n\t\n");
 
-    FileAuthInfo info = FileAuthInfo.loadOrCreate(state());
+    final var info = FileAuthInfo.loadOrCreate(state());
 
     assertNotNull(info.getPin());
     assertFalse(info.hasUser());
@@ -106,7 +106,7 @@ class FileAuthInfoTest {
   void refusesToOverwriteAFileItCannotParse() throws IOException {
     Files.writeString(state(), "{\"pin\": \"031-45-154\", \"users\": {\"a\":");
 
-    UncheckedIOException thrown =
+    final UncheckedIOException thrown =
         assertThrows(UncheckedIOException.class, () -> FileAuthInfo.loadOrCreate(state()));
 
     assertTrue(thrown.getMessage().contains("could not read or create"));
@@ -119,11 +119,11 @@ class FileAuthInfoTest {
   /** A move into place, so the real file is never a partial document. */
   @Test
   void leavesNoTemporaryFilesBehind() throws IOException {
-    FileAuthInfo info = FileAuthInfo.loadOrCreate(state());
+    final var info = FileAuthInfo.loadOrCreate(state());
     info.createUser("controller-1", new byte[] {4, 5, 6});
     info.createUser("controller-2", new byte[] {7, 8, 9});
 
-    try (Stream<Path> entries = Files.list(directory)) {
+    try (var entries = Files.list(directory)) {
       assertEquals(
           List.of("span-home.state.json"),
           entries.map(path -> path.getFileName().toString()).sorted().toList());
@@ -136,10 +136,10 @@ class FileAuthInfoTest {
    */
   @Test
   void keepsTheFileOwnerOnly() throws IOException {
-    FileAuthInfo info = FileAuthInfo.loadOrCreate(state());
+    final var info = FileAuthInfo.loadOrCreate(state());
     info.createUser("controller-1", new byte[] {1});
 
-    Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(state());
+    final var permissions = Files.getPosixFilePermissions(state());
 
     assertEquals(PosixFilePermissions.fromString("rw-------"), permissions);
   }
@@ -157,17 +157,17 @@ class FileAuthInfoTest {
    */
   @Test
   void leavesNothingBehindWhenASaveCannotComplete() throws IOException {
-    Path blocked = directory.resolve("blocked.state.json");
+    final var blocked = directory.resolve("blocked.state.json");
     Files.createDirectory(blocked);
     Files.writeString(blocked.resolve("occupant"), "in the way");
 
-    FileAuthInfo info = FileAuthInfo.loadOrCreate(directory.resolve("real.state.json"));
+    final var info = FileAuthInfo.loadOrCreate(directory.resolve("real.state.json"));
 
     // Point a second instance at the blocked path; its first save cannot land.
     assertThrows(UncheckedIOException.class, () -> FileAuthInfo.loadOrCreate(blocked));
 
-    try (Stream<Path> entries = Files.list(directory)) {
-      List<String> names = entries.map(p -> p.getFileName().toString()).sorted().toList();
+    try (var entries = Files.list(directory)) {
+      final List<String> names = entries.map(p -> p.getFileName().toString()).sorted().toList();
       assertEquals(List.of("blocked.state.json", "real.state.json"), names);
     }
     assertNotNull(info.getPin());
@@ -175,9 +175,9 @@ class FileAuthInfoTest {
 
   @Test
   void createsMissingParentDirectories() {
-    Path nested = directory.resolve("a/b/c/span-home.state.json");
+    final var nested = directory.resolve("a/b/c/span-home.state.json");
 
-    FileAuthInfo info = FileAuthInfo.loadOrCreate(nested);
+    final var info = FileAuthInfo.loadOrCreate(nested);
 
     assertNotNull(info.getPin());
     assertTrue(Files.exists(nested));
@@ -185,7 +185,7 @@ class FileAuthInfoTest {
 
   @Test
   void removesAnUnpairedController() {
-    FileAuthInfo info = FileAuthInfo.loadOrCreate(state());
+    final var info = FileAuthInfo.loadOrCreate(state());
     info.createUser("controller-1", new byte[] {1});
     info.createUser("controller-2", new byte[] {2});
 

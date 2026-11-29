@@ -48,11 +48,11 @@ public final class DashboardModel {
   private final List<PanelSource> panels;
   private final Rooms rooms;
 
-  public DashboardModel(List<PanelSource> panels) {
+  public DashboardModel(final List<PanelSource> panels) {
     this(panels, (panel, name, id) -> null);
   }
 
-  public DashboardModel(List<PanelSource> panels, Rooms rooms) {
+  public DashboardModel(final List<PanelSource> panels, final Rooms rooms) {
     this.panels = List.copyOf(panels);
     this.rooms = rooms;
   }
@@ -62,27 +62,27 @@ public final class DashboardModel {
   }
 
   /** Every panel, circuit and battery reading, shaped for the page. */
-  public Map<String, Object> state(boolean switchingEnabled) {
-    List<Object> panelViews = new ArrayList<>();
-    double house = 0;
-    for (PanelSource panel : panels) {
-      HomieTree tree = panel.tree();
-      double draw = SpanReadings.panelConsumptionWatts(tree);
+  public Map<String, Object> state(final boolean switchingEnabled) {
+    final var panelViews = new ArrayList<Object>();
+    var house = 0D;
+    for (final var panel : panels) {
+      final var tree = panel.tree();
+      final var draw = SpanReadings.panelConsumptionWatts(tree);
       house += draw;
 
-      List<Object> circuits = new ArrayList<>();
-      List<Device> all = SpanReadings.circuits(tree);
-      for (Device circuit : all) {
-        CircuitOutlet outlet = panel.outlets().get(circuit.id());
-        Map<String, Object> c = new LinkedHashMap<>();
+      final var circuits = new ArrayList<Object>();
+      final var all = SpanReadings.circuits(tree);
+      for (final var circuit : all) {
+        final var outlet = panel.outlets().get(circuit.id());
+        final var c = new LinkedHashMap<String, Object>();
         if (outlet != null && outlet.isCombined()) {
           // One entry for the whole combined circuit, under its first leg.
           if (!circuit.id().equals(outlet.circuitId())) {
             continue;
           }
-          List<Device> legs = all.stream().filter(d -> outlet.legs().contains(d.id())).toList();
-          String room = rooms.roomOf(panel.label(), outlet.displayName(), circuit.id());
-          for (int i = 0; room == null && i < legs.size(); i++) {
+          final List<Device> legs = all.stream().filter(d -> outlet.legs().contains(d.id())).toList();
+          var room = rooms.roomOf(panel.label(), outlet.displayName(), circuit.id());
+          for (var i = 0; room == null && i < legs.size(); i++) {
             room = rooms.roomOf(panel.label(), SpanReadings.name(tree, legs.get(i)), legs.get(i).id());
           }
           c.put("id", circuit.id());
@@ -110,7 +110,7 @@ public final class DashboardModel {
         circuits.add(c);
       }
 
-      Map<String, Object> p = new LinkedHashMap<>();
+      final var p = new LinkedHashMap<String, Object>();
       p.put("label", panel.label());
       p.put("serial", tree.rootId());
       p.put("model", tree.value(tree.rootId(), "info", "model").orElse(null));
@@ -123,7 +123,7 @@ public final class DashboardModel {
       panelViews.add(p);
     }
 
-    Map<String, Object> state = new LinkedHashMap<>();
+    final var state = new LinkedHashMap<String, Object>();
     state.put("time", System.currentTimeMillis());
     state.put("houseWatts", round1(house));
     state.put("switching", switchingEnabled);
@@ -131,9 +131,9 @@ public final class DashboardModel {
     return state;
   }
 
-  private static Optional<Map<String, Object>> battery(HomieTree tree) {
+  private static Optional<Map<String, Object>> battery(final HomieTree tree) {
     return SpanReadings.battery(tree).map(bess -> {
-      Map<String, Object> b = new LinkedHashMap<>();
+      final var b = new LinkedHashMap<String, Object>();
       b.put("percent", SpanReadings.stateOfCharge(tree, bess.id()).orElse(null));
       b.put("flow", SpanReadings.batteryFlow(tree).name().toLowerCase());
       b.put("grid", SpanReadings.grid(tree).name().toLowerCase());
@@ -146,13 +146,13 @@ public final class DashboardModel {
    * The circuit IDs behind a dashboard circuit: its legs when combined, itself otherwise.
    * Empty for an ID no panel has, so nothing unknown reaches a Prometheus query.
    */
-  public Optional<List<String>> legsOf(String circuitId) {
-    for (PanelSource panel : panels) {
-      CircuitOutlet outlet = panel.outlets().get(circuitId);
+  public Optional<List<String>> legsOf(final String circuitId) {
+    for (final var panel : panels) {
+      final var outlet = panel.outlets().get(circuitId);
       if (outlet != null) {
         return Optional.of(outlet.legs());
       }
-      for (Device circuit : SpanReadings.circuits(panel.tree())) {
+      for (final var circuit : SpanReadings.circuits(panel.tree())) {
         if (circuit.id().equals(circuitId)) {
           return Optional.of(List.of(circuitId));
         }
@@ -162,9 +162,9 @@ public final class DashboardModel {
   }
 
   /** Switches a circuit through its HomeKit outlet, so Home and the page stay in step. */
-  public RelayResult setRelay(String circuitId, boolean on) {
-    for (PanelSource panel : panels) {
-      CircuitOutlet outlet = panel.outlets().get(circuitId);
+  public RelayResult setRelay(final String circuitId, final boolean on) {
+    for (final var panel : panels) {
+      final var outlet = panel.outlets().get(circuitId);
       if (outlet == null) {
         continue;
       }
@@ -181,7 +181,7 @@ public final class DashboardModel {
     return RelayResult.NOT_FOUND;
   }
 
-  static List<Integer> spaces(String raw) {
+  static List<Integer> spaces(final String raw) {
     return Arrays.stream(raw.split(","))
         .map(String::trim)
         .filter(s -> s.matches("\\d+"))
@@ -189,7 +189,7 @@ public final class DashboardModel {
         .toList();
   }
 
-  static double round1(double value) {
+  static double round1(final double value) {
     return Math.round(value * 10) / 10.0;
   }
 }

@@ -48,7 +48,7 @@ public final class HomieTree {
   public record Device(
       String id, String type, String name, String parent, List<String> children, Set<String> settable) {
 
-    public boolean isSettable(String node, String property) {
+    public boolean isSettable(final String node, final String property) {
       return settable.contains(node + "/" + property);
     }
   }
@@ -60,7 +60,7 @@ public final class HomieTree {
   private final List<Listener> listeners = new CopyOnWriteArrayList<>();
 
   /** @param rootId the panel serial, which is the root device's ID */
-  public HomieTree(String rootId) {
+  public HomieTree(final String rootId) {
     this.rootId = rootId;
   }
 
@@ -68,7 +68,7 @@ public final class HomieTree {
     return rootId;
   }
 
-  public void addListener(Listener listener) {
+  public void addListener(final Listener listener) {
     listeners.add(listener);
   }
 
@@ -77,16 +77,16 @@ public final class HomieTree {
    * malformed descriptions are ignored rather than thrown, so one bad message cannot stall the
    * client's delivery thread.
    */
-  public void accept(String topic, String payload) {
+  public void accept(final String topic, final String payload) {
     if (topic == null || !topic.startsWith(PREFIX)) {
       return;
     }
-    String[] parts = topic.substring(PREFIX.length()).split("/");
+    final var parts = topic.substring(PREFIX.length()).split("/");
     if (parts.length < 2) {
       return;
     }
-    String deviceId = parts[0];
-    String value = payload == null ? "" : payload;
+    final var deviceId = parts[0];
+    final String value = payload == null ? "" : payload;
 
     if (parts.length == 2) {
       switch (parts[1]) {
@@ -103,10 +103,10 @@ public final class HomieTree {
     if (parts.length != 3 || parts[1].startsWith("$") || parts[2].startsWith("$")) {
       return;
     }
-    String key = deviceId + "/" + parts[1] + "/" + parts[2];
-    String previous = values.put(key, value);
+    final var key = deviceId + "/" + parts[1] + "/" + parts[2];
+    final var previous = values.put(key, value);
     if (!value.equals(previous)) {
-      for (Listener listener : listeners) {
+      for (final var listener : listeners) {
         try {
           listener.propertyChanged(deviceId, parts[1], parts[2], value);
         } catch (RuntimeException ignored) {
@@ -116,7 +116,7 @@ public final class HomieTree {
     }
   }
 
-  static Optional<Device> parseDescription(String deviceId, String json) {
+  static Optional<Device> parseDescription(final String deviceId, final String json) {
     JsonNode root;
     try {
       root = MAPPER.readTree(json);
@@ -127,14 +127,14 @@ public final class HomieTree {
       return Optional.empty();
     }
 
-    List<String> children = new ArrayList<>();
+    final var children = new ArrayList<String>();
     root.path("children").forEach(child -> {
       if (child.isString() && !child.asString().isBlank()) {
         children.add(child.asString());
       }
     });
 
-    Set<String> settable = new HashSet<>();
+    final var settable = new HashSet<String>();
     root.path("nodes").properties().forEach(node ->
         node.getValue().path("properties").properties().forEach(property -> {
           if (property.getValue().path("settable").asBoolean(false)) {
@@ -154,20 +154,20 @@ public final class HomieTree {
 
   // -------------------------------------------------------------------- reads
 
-  public Optional<Device> device(String deviceId) {
+  public Optional<Device> device(final String deviceId) {
     return Optional.ofNullable(devices.get(deviceId));
   }
 
-  public Optional<String> value(String deviceId, String node, String property) {
+  public Optional<String> value(final String deviceId, final String node, final String property) {
     return Optional.ofNullable(values.get(deviceId + "/" + node + "/" + property));
   }
 
-  public Optional<Double> number(String deviceId, String node, String property) {
+  public Optional<Double> number(final String deviceId, final String node, final String property) {
     return value(deviceId, node, property).flatMap(HomieTree::parseNumber);
   }
 
   /** The device's own {@code $state}, or empty if none has arrived. */
-  public Optional<String> state(String deviceId) {
+  public Optional<String> state(final String deviceId) {
     return Optional.ofNullable(states.get(deviceId));
   }
 
@@ -175,8 +175,8 @@ public final class HomieTree {
    * Homie 5 effective state: when the root is {@code lost} or {@code disconnected}, every
    * child is too, whatever its own {@code $state} says.
    */
-  public boolean isOnline(String deviceId) {
-    String root = states.get(rootId);
+  public boolean isOnline(final String deviceId) {
+    final var root = states.get(rootId);
     if (root != null && !root.equals("ready")) {
       return false;
     }
@@ -185,15 +185,15 @@ public final class HomieTree {
 
   /** Every device reachable from the root by following {@code children}, root first. */
   public List<Device> reachable() {
-    List<Device> found = new ArrayList<>();
-    Set<String> seen = new LinkedHashSet<>();
-    Deque<String> queue = new ArrayDeque<>(List.of(rootId));
+    final var found = new ArrayList<Device>();
+    final var seen = new LinkedHashSet<String>();
+    final var queue = new ArrayDeque<String>(List.of(rootId));
     while (!queue.isEmpty()) {
-      String id = queue.poll();
+      final var id = queue.poll();
       if (!seen.add(id)) {
         continue;
       }
-      Device device = devices.get(id);
+      final var device = devices.get(id);
       if (device != null) {
         found.add(device);
         queue.addAll(device.children());
@@ -202,7 +202,7 @@ public final class HomieTree {
     return found;
   }
 
-  public List<Device> ofType(String type) {
+  public List<Device> ofType(final String type) {
     return reachable().stream().filter(d -> d.type().equals(type)).toList();
   }
 
@@ -213,18 +213,18 @@ public final class HomieTree {
    * no particular order; accessories are built only after this is true, so none are missing.
    */
   public boolean isDiscoveryComplete() {
-    Device root = devices.get(rootId);
+    final var root = devices.get(rootId);
     if (root == null) {
       return false;
     }
-    Deque<String> queue = new ArrayDeque<>(root.children());
-    Set<String> seen = new HashSet<>();
+    final var queue = new ArrayDeque<String>(root.children());
+    final var seen = new HashSet<String>();
     while (!queue.isEmpty()) {
-      String id = queue.poll();
+      final var id = queue.poll();
       if (!seen.add(id)) {
         continue;
       }
-      Device device = devices.get(id);
+      final var device = devices.get(id);
       if (device == null) {
         return false;
       }
@@ -235,19 +235,19 @@ public final class HomieTree {
 
   /** IDs named as children whose descriptions have not arrived, for a timeout message. */
   public List<String> missingDescriptions() {
-    List<String> missing = new ArrayList<>();
-    Device root = devices.get(rootId);
+    final var missing = new ArrayList<String>();
+    final var root = devices.get(rootId);
     if (root == null) {
       return List.of(rootId);
     }
-    Deque<String> queue = new ArrayDeque<>(root.children());
-    Set<String> seen = new HashSet<>();
+    final var queue = new ArrayDeque<String>(root.children());
+    final var seen = new HashSet<String>();
     while (!queue.isEmpty()) {
-      String id = queue.poll();
+      final var id = queue.poll();
       if (!seen.add(id)) {
         continue;
       }
-      Device device = devices.get(id);
+      final var device = devices.get(id);
       if (device == null) {
         missing.add(id);
       } else {
@@ -257,9 +257,9 @@ public final class HomieTree {
     return missing;
   }
 
-  static Optional<Double> parseNumber(String value) {
+  static Optional<Double> parseNumber(final String value) {
     try {
-      double parsed = Double.parseDouble(value.trim());
+      final var parsed = Double.parseDouble(value.trim());
       return Double.isFinite(parsed) ? Optional.of(parsed) : Optional.empty();
     } catch (RuntimeException e) {
       return Optional.empty();

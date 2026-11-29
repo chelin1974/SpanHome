@@ -37,13 +37,13 @@ public class BridgeLifecycle {
   private final ScheduledExecutorService retries =
       Executors.newSingleThreadScheduledExecutor(
           runnable -> {
-            Thread thread = new Thread(runnable, "span-bridge-start");
+            final Thread thread = new Thread(runnable, "span-bridge-start");
             thread.setDaemon(true);
             return thread;
           });
 
   public BridgeLifecycle(
-      SpanHomeBridge bridge, BridgeStatus status, ApplicationEventPublisher events) {
+      final SpanHomeBridge bridge, final BridgeStatus status, final ApplicationEventPublisher events) {
     this.bridge = bridge;
     this.status = status;
     this.events = events;
@@ -85,7 +85,7 @@ public class BridgeLifecycle {
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     } catch (Exception e) {
-      String reason = io.github.chelin1974.spanhome.Failures.describe(e);
+      final var reason = io.github.chelin1974.spanhome.Failures.describe(e);
       status.recoverable(reason);
       log.warn("could not start the bridge, retrying in {}s: {}", RETRY_SECONDS, reason);
       retries.schedule(this::attemptStart, RETRY_SECONDS, TimeUnit.SECONDS);

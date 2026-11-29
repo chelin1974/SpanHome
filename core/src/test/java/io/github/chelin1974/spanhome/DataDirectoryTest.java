@@ -29,9 +29,9 @@ class DataDirectoryTest {
 
   @TempDir Path home;
 
-  private SpanHomeConfig configWith(String extra) throws IOException {
-    Path directory = Files.createDirectories(home.resolve("checkout"));
-    Path file = directory.resolve("span-home.config.json");
+  private SpanHomeConfig configWith(final String extra) throws IOException {
+    final Path directory = Files.createDirectories(home.resolve("checkout"));
+    final var file = directory.resolve("span-home.config.json");
     Files.writeString(
         file,
         """
@@ -46,8 +46,8 @@ class DataDirectoryTest {
   @Test
   @DisplayName("with no dataDirectory, everything sits beside the config file")
   void defaultsToTheConfigDirectory() throws IOException {
-    SpanHomeConfig config = configWith("");
-    Path expected = home.resolve("checkout");
+    final var config = configWith("");
+    final var expected = home.resolve("checkout");
 
     assertEquals(expected, config.dataDirectory());
     assertAllUnder(expected, config.writtenPaths());
@@ -57,8 +57,8 @@ class DataDirectoryTest {
   @Test
   @DisplayName("a relative dataDirectory is resolved against the config file")
   void relativeDataDirectory() throws IOException {
-    SpanHomeConfig config = configWith("\"dataDirectory\": \"data\"");
-    Path expected = home.resolve("checkout/data");
+    final var config = configWith("\"dataDirectory\": \"data\"");
+    final var expected = home.resolve("checkout/data");
 
     assertEquals(expected, config.dataDirectory());
     assertAllUnder(expected, config.writtenPaths());
@@ -67,7 +67,7 @@ class DataDirectoryTest {
   @Test
   @DisplayName("an absolute dataDirectory is taken as given")
   void absoluteDataDirectory() throws IOException {
-    SpanHomeConfig config = configWith("\"dataDirectory\": \"/data\"");
+    final var config = configWith("\"dataDirectory\": \"/data\"");
 
     assertEquals(Path.of("/data"), config.dataDirectory());
     assertAllUnder(Path.of("/data"), config.writtenPaths());
@@ -81,7 +81,7 @@ class DataDirectoryTest {
   @Test
   @DisplayName("a per-file override wins, and a relative one stays inside the data directory")
   void perFileOverrides() throws IOException {
-    SpanHomeConfig config =
+    final var config =
         configWith(
             "\"dataDirectory\": \"data\", \"storagePath\": \"/elsewhere/state.json\", "
                 + "\"credentialsPath\": \"creds.json\"");
@@ -101,7 +101,7 @@ class DataDirectoryTest {
   @Test
   @DisplayName("the layout file, which has no override, follows the data directory")
   void layoutFileFollowsTheDataDirectory() throws IOException {
-    SpanHomeConfig config = configWith("\"dataDirectory\": \"/data\"");
+    final var config = configWith("\"dataDirectory\": \"/data\"");
 
     assertEquals(Path.of("/data/span-home.layout.json"), config.layoutFile());
   }
@@ -109,14 +109,14 @@ class DataDirectoryTest {
   @Test
   @DisplayName("every written path is listed for the startup log")
   void writtenPathsCoversEveryFile() throws IOException {
-    Map<String, Path> paths = configWith("").writtenPaths();
+    final Map<String, Path> paths = configWith("").writtenPaths();
 
     assertEquals(
         java.util.List.of("pairing state", "panel credentials", "accessory IDs", "layout number"),
         java.util.List.copyOf(paths.keySet()));
   }
 
-  private static void assertAllUnder(Path directory, Map<String, Path> paths) {
+  private static void assertAllUnder(final Path directory, final Map<String, Path> paths) {
     paths.forEach(
         (what, where) ->
             assertTrue(

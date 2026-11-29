@@ -40,7 +40,7 @@ public final class SpanPanelConnection implements AutoCloseable {
   private MqttAsyncClient client;
   private volatile boolean connected;
 
-  public SpanPanelConnection(PanelCredentials.Panel panel) {
+  public SpanPanelConnection(final PanelCredentials.Panel panel) {
     this.panel = panel;
     this.tree = new HomieTree(panel.serial);
   }
@@ -58,17 +58,17 @@ public final class SpanPanelConnection implements AutoCloseable {
   }
 
   /** Called whenever the connection drops or comes back. */
-  public void onConnectivityChange(Runnable listener) {
+  public void onConnectivityChange(final Runnable listener) {
     connectivityListeners.add(listener);
   }
 
   /** Connects and blocks until the first connection succeeds or fails. */
   public void connect() throws MqttException {
-    String uri = "ssl://" + panel.host + ":" + panel.mqttsPort;
-    String clientId = "span-home-" + panel.serial + "-" + HexFormat.of().formatHex(randomBytes(3));
+    final var uri = "ssl://" + panel.host + ":" + panel.mqttsPort;
+    final var clientId = "span-home-" + panel.serial + "-" + HexFormat.of().formatHex(randomBytes(3));
     client = new MqttAsyncClient(uri, clientId, new MemoryPersistence());
 
-    MqttConnectOptions options = new MqttConnectOptions();
+    final var options = new MqttConnectOptions();
     options.setUserName(panel.brokerUsername);
     options.setPassword(panel.brokerPassword.toCharArray());
     options.setCleanSession(true);
@@ -86,7 +86,7 @@ public final class SpanPanelConnection implements AutoCloseable {
     client.setCallback(
         new MqttCallbackExtended() {
           @Override
-          public void connectComplete(boolean reconnect, String serverURI) {
+          public void connectComplete(final boolean reconnect, final String serverURI) {
             connected = true;
             log.info("{} connected to panel {} at {}", reconnect ? "re" : "", panel.serial, serverURI);
             try {
@@ -98,7 +98,7 @@ public final class SpanPanelConnection implements AutoCloseable {
           }
 
           @Override
-          public void connectionLost(Throwable cause) {
+          public void connectionLost(final Throwable cause) {
             connected = false;
             log.warn(
                 "lost the connection to panel {}: {}. Reconnecting.",
@@ -108,12 +108,12 @@ public final class SpanPanelConnection implements AutoCloseable {
           }
 
           @Override
-          public void messageArrived(String topic, MqttMessage message) {
+          public void messageArrived(final String topic, final MqttMessage message) {
             tree.accept(topic, new String(message.getPayload(), StandardCharsets.UTF_8));
           }
 
           @Override
-          public void deliveryComplete(IMqttDeliveryToken token) {
+          public void deliveryComplete(final IMqttDeliveryToken token) {
             // Nothing to do: the panel confirms a change by republishing the property.
           }
         });
@@ -126,8 +126,8 @@ public final class SpanPanelConnection implements AutoCloseable {
    *
    * @return false on timeout; the caller decides whether a partial tree is usable
    */
-  public boolean awaitDiscovery(Duration timeout) throws InterruptedException {
-    Instant deadline = Instant.now().plus(timeout);
+  public boolean awaitDiscovery(final Duration timeout) throws InterruptedException {
+    final var deadline = Instant.now().plus(timeout);
     // Descriptions trickle in after the subscription; give stragglers a moment once complete.
     while (Instant.now().isBefore(deadline)) {
       if (tree.isDiscoveryComplete() && tree.state(tree.rootId()).isPresent()) {
@@ -142,12 +142,12 @@ public final class SpanPanelConnection implements AutoCloseable {
   }
 
   /** Publishes a Homie command: {@code ebus/5/<device>/<node>/<property>/set}. */
-  public void set(String deviceId, String node, String property, String value) throws MqttException {
+  public void set(final String deviceId, final String node, final String property, final String value) throws MqttException {
     if (client == null || !client.isConnected()) {
       throw new MqttException(MqttException.REASON_CODE_CLIENT_NOT_CONNECTED);
     }
-    String topic = "ebus/5/" + deviceId + "/" + node + "/" + property + "/set";
-    MqttMessage message = new MqttMessage(value.getBytes(StandardCharsets.UTF_8));
+    final var topic = "ebus/5/" + deviceId + "/" + node + "/" + property + "/set";
+    final var message = new MqttMessage(value.getBytes(StandardCharsets.UTF_8));
     message.setQos(1);
     message.setRetained(false);
     client.publish(topic, message);
@@ -168,7 +168,7 @@ public final class SpanPanelConnection implements AutoCloseable {
     }
   }
 
-  private static void runQuietly(Runnable runnable) {
+  private static void runQuietly(final Runnable runnable) {
     try {
       runnable.run();
     } catch (RuntimeException ignored) {
@@ -176,8 +176,8 @@ public final class SpanPanelConnection implements AutoCloseable {
     }
   }
 
-  private static byte[] randomBytes(int count) {
-    byte[] bytes = new byte[count];
+  private static byte[] randomBytes(final int count) {
+    final byte[] bytes = new byte[count];
     new SecureRandom().nextBytes(bytes);
     return bytes;
   }

@@ -49,17 +49,17 @@ public final class OtlpMetrics {
   private OtlpMetrics() {}
 
   /** Every reading worth keeping history for, across all panels. */
-  public static List<Point> collect(DashboardModel model) {
-    List<Point> points = new ArrayList<>();
-    double house = 0;
-    for (PanelSource panel : model.panels()) {
-      HomieTree tree = panel.tree();
+  public static List<Point> collect(final DashboardModel model) {
+    final var points = new ArrayList<Point>();
+    var house = 0D;
+    for (final var panel : model.panels()) {
+      final var tree = panel.tree();
       if (!panel.connected().getAsBoolean()) {
         continue; // a stale reading is worse than a gap in the graph
       }
-      String label = panel.label();
-      for (Device circuit : SpanReadings.circuits(tree)) {
-        Map<String, String> attrs = new LinkedHashMap<>();
+      final var label = panel.label();
+      for (final var circuit : SpanReadings.circuits(tree)) {
+        final var attrs = new LinkedHashMap<String, String>();
         attrs.put("panel", label);
         attrs.put("circuit", SpanReadings.name(tree, circuit));
         attrs.put("circuit.id", circuit.id());
@@ -72,22 +72,22 @@ public final class OtlpMetrics {
             points.add(new Point("span.circuit.energy", "J", "Energy the circuit has drawn", true, Math.max(0, wh) * 3600, attrs)));
       }
 
-      double draw = SpanReadings.panelConsumptionWatts(tree);
+      final var draw = SpanReadings.panelConsumptionWatts(tree);
       house += draw;
-      Map<String, String> panelAttrs = Map.of("panel", label, "panel.serial", tree.rootId());
+      final var panelAttrs = Map.of("panel", label, "panel.serial", tree.rootId());
       points.add(new Point("span.panel.power", "W", "Sum of the panel's circuit draw", false, draw, panelAttrs));
-      double volts = SpanReadings.panelVoltage(tree);
+      final var volts = SpanReadings.panelVoltage(tree);
       if (volts > 0) {
         points.add(new Point("span.panel.voltage", "V", "Average of the panel's two line voltages", false, volts, panelAttrs));
       }
 
       SpanReadings.battery(tree).ifPresent(bess -> {
-        Map<String, String> batteryAttrs = Map.of("panel", label);
+        final var batteryAttrs = Map.of("panel", label);
         SpanReadings.stateOfCharge(tree, bess.id()).ifPresent(soc ->
             points.add(new Point("span.battery.charge", "%", "Backup battery state of charge", false, soc, batteryAttrs)));
         tree.number(tree.rootId(), "power-flows", "battery").ifPresent(watts ->
             points.add(new Point("span.battery.power", "W", "Battery power; positive while charging", false, watts, batteryAttrs)));
-        Grid grid = SpanReadings.grid(tree);
+        final Grid grid = SpanReadings.grid(tree);
         if (grid != Grid.UNKNOWN) {
           points.add(new Point("span.grid.connected", "", "1 while on grid, 0 during an outage", false,
               grid == Grid.ON_GRID ? 1 : 0, batteryAttrs));
@@ -106,15 +106,15 @@ public final class OtlpMetrics {
    * @param startNanos when cumulative sums started counting (the bridge's start)
    */
   public static Map<String, Object> request(
-      List<Point> points, long nowNanos, long startNanos, Map<String, String> resource, String version) {
-    Map<String, Map<String, Object>> metrics = new LinkedHashMap<>();
-    for (Point point : points) {
-      Map<String, Object> metric = metrics.computeIfAbsent(point.name(), name -> {
-        Map<String, Object> m = new LinkedHashMap<>();
+      final List<Point> points, final long nowNanos, final long startNanos, final Map<String, String> resource, final String version) {
+    final var metrics = new LinkedHashMap<String, Map<String, Object>>();
+    for (final var point : points) {
+      final var metric = metrics.computeIfAbsent(point.name(), name -> {
+        final var m = new LinkedHashMap<String, Object>();
         m.put("name", name);
         m.put("unit", point.unit());
         m.put("description", point.description());
-        Map<String, Object> data = new LinkedHashMap<>();
+        final var data = new LinkedHashMap<String, Object>();
         if (point.cumulative()) {
           data.put("aggregationTemporality", CUMULATIVE);
           data.put("isMonotonic", true);
@@ -127,10 +127,10 @@ public final class OtlpMetrics {
         return m;
       });
       @SuppressWarnings("unchecked")
-      Map<String, Object> data = (Map<String, Object>) metric.get(point.cumulative() ? "sum" : "gauge");
+      final var data = (Map<String, Object>) metric.get(point.cumulative() ? "sum" : "gauge");
       @SuppressWarnings("unchecked")
-      List<Object> dataPoints = (List<Object>) data.get("dataPoints");
-      Map<String, Object> dp = new LinkedHashMap<>();
+      final var dataPoints = (List<Object>) data.get("dataPoints");
+      final var dp = new LinkedHashMap<String, Object>();
       dp.put("attributes", attributes(point.attributes()));
       if (point.cumulative()) {
         dp.put("startTimeUnixNano", Long.toString(startNanos));
@@ -141,18 +141,18 @@ public final class OtlpMetrics {
       dataPoints.add(dp);
     }
 
-    Map<String, Object> scope = new LinkedHashMap<>();
+    final var scope = new LinkedHashMap<String, Object>();
     scope.put("scope", Map.of("name", "io.github.chelin1974.spanhome", "version", version));
     scope.put("metrics", new ArrayList<>(metrics.values()));
 
-    Map<String, Object> resourceMetrics = new LinkedHashMap<>();
+    final var resourceMetrics = new LinkedHashMap<String, Object>();
     resourceMetrics.put("resource", Map.of("attributes", attributes(resource)));
     resourceMetrics.put("scopeMetrics", List.of(scope));
     return Map.of("resourceMetrics", List.of(resourceMetrics));
   }
 
-  private static List<Object> attributes(Map<String, String> values) {
-    List<Object> out = new ArrayList<>();
+  private static List<Object> attributes(final Map<String, String> values) {
+    final var out = new ArrayList<Object>();
     values.forEach((key, value) -> out.add(Map.of("key", key, "value", Map.of("stringValue", value))));
     return out;
   }

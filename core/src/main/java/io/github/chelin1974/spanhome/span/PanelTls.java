@@ -22,25 +22,25 @@ public final class PanelTls {
 
   private PanelTls() {}
 
-  public static SSLContext sslContext(String caPem) throws Exception {
-    CertificateFactory factory = CertificateFactory.getInstance("X.509");
-    Collection<? extends Certificate> certificates =
+  public static SSLContext sslContext(final String caPem) throws Exception {
+    final CertificateFactory factory = CertificateFactory.getInstance("X.509");
+    final Collection<? extends Certificate> certificates =
         factory.generateCertificates(new ByteArrayInputStream(caPem.getBytes(StandardCharsets.US_ASCII)));
     if (certificates.isEmpty()) {
       throw new IllegalArgumentException("no certificate found in the panel's CA file");
     }
 
-    KeyStore trust = KeyStore.getInstance(KeyStore.getDefaultType());
+    final KeyStore trust = KeyStore.getInstance(KeyStore.getDefaultType());
     trust.load(null, null);
-    int index = 0;
-    for (Certificate certificate : certificates) {
+    var index = 0;
+    for (final var certificate : certificates) {
       trust.setCertificateEntry("span-ca-" + index++, certificate);
     }
 
-    TrustManagerFactory managers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+    final TrustManagerFactory managers = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
     managers.init(trust);
 
-    SSLContext context = SSLContext.getInstance("TLS");
+    final SSLContext context = SSLContext.getInstance("TLS");
     context.init(null, managers.getTrustManagers(), null);
     return context;
   }
