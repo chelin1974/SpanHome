@@ -38,7 +38,7 @@ public final class SpanHomeConfig {
 
   /** Thrown with a message fit to show the user. */
   public static final class ConfigException extends RuntimeException {
-    public ConfigException(String message) {
+    public ConfigException(final String message) {
       super(message);
     }
   }
@@ -157,7 +157,7 @@ public final class SpanHomeConfig {
   /** What {@code dataDirectory} itself is relative to: the config file's own directory. */
   private Path baseDirectory = Path.of(".");
 
-  public static SpanHomeConfig load(Path file) {
+  public static SpanHomeConfig load(final Path file) {
     if (!Files.isReadable(file)) {
       throw new ConfigException(
           "cannot read " + file.toAbsolutePath() + ". Copy span-home.config.example.json and list your panels.");
@@ -168,7 +168,7 @@ public final class SpanHomeConfig {
     } catch (IOException | JacksonException e) {
       throw new ConfigException("could not parse " + file.toAbsolutePath() + ": " + e.getMessage());
     }
-    Path parent = file.toAbsolutePath().getParent();
+    final var parent = file.toAbsolutePath().getParent();
     config.baseDirectory = parent == null ? Path.of(".") : parent;
     config.validate();
     return config;
@@ -178,7 +178,7 @@ public final class SpanHomeConfig {
     if (panels == null || panels.isEmpty()) {
       throw new ConfigException("list at least one panel under \"panels\", e.g. { \"serial\": \"nj-2410-00h2v\" }");
     }
-    for (PanelEntry panel : panels) {
+    for (final var panel : panels) {
       if (panel == null || isBlank(panel.serial)) {
         throw new ConfigException("every entry under \"panels\" needs a \"serial\"");
       }
@@ -219,7 +219,7 @@ public final class SpanHomeConfig {
     if (combinedCircuits == null) {
       combinedCircuits = new LinkedHashMap<>();
     }
-    for (Map.Entry<String, List<String>> combined : combinedCircuits.entrySet()) {
+    for (final var combined : combinedCircuits.entrySet()) {
       if (isBlank(combined.getKey()) || combined.getValue() == null || combined.getValue().size() < 2) {
         throw new ConfigException(
             "combinedCircuits: \"" + combined.getKey() + "\" needs a name and at least two circuits.");
@@ -240,9 +240,9 @@ public final class SpanHomeConfig {
     return prometheusUri().map(base -> java.net.URI.create(base.toString().replaceAll("/+$", "") + "/api/v1/otlp/v1/metrics"));
   }
 
-  private static java.net.URI uri(String setting, String value) {
+  private static java.net.URI uri(final String setting, final String value) {
     try {
-      java.net.URI parsed = new java.net.URI(value.trim());
+      final var parsed = new java.net.URI(value.trim());
       if (parsed.getScheme() == null || !parsed.getScheme().matches("https?") || parsed.getHost() == null) {
         throw new java.net.URISyntaxException(value, "needs http:// or https:// and a host");
       }
@@ -279,7 +279,7 @@ public final class SpanHomeConfig {
    * Losing track of the state file un-pairs every controller, so where it lands must not depend
    * on how the bridge was started.
    */
-  private Path resolve(String configured, String fallback) {
+  private Path resolve(final String configured, final String fallback) {
     return dataDirectory().resolve(isBlank(configured) ? fallback : configured.trim());
   }
 
@@ -301,7 +301,7 @@ public final class SpanHomeConfig {
    * rather than infer from three settings and a default.
    */
   public java.util.Map<String, Path> writtenPaths() {
-    java.util.Map<String, Path> paths = new java.util.LinkedHashMap<>();
+    final var paths = new java.util.LinkedHashMap<String, Path>();
     paths.put("pairing state", statePath());
     paths.put("panel credentials", credentialsFile());
     paths.put("accessory IDs", accessoryIdsFile());
@@ -311,23 +311,23 @@ public final class SpanHomeConfig {
 
   // ------------------------------------------------------------- matching
 
-  public boolean isSwitchable(String panelLabel, String circuitName, String circuitId) {
+  public boolean isSwitchable(final String panelLabel, final String circuitName, final String circuitId) {
     return matches(switchCircuits, panelLabel, circuitName, circuitId, true)
         && !matches(readOnlyCircuits, panelLabel, circuitName, circuitId, false);
   }
 
   /** True when {@code switchCircuits} names this circuit itself, not just through {@code "*"}. */
-  public boolean isNamedInSwitchCircuits(String panelLabel, String circuitName, String circuitId) {
+  public boolean isNamedInSwitchCircuits(final String panelLabel, final String circuitName, final String circuitId) {
     return matches(switchCircuits, panelLabel, circuitName, circuitId, false);
   }
 
-  public boolean isHidden(String panelLabel, String circuitName, String circuitId) {
+  public boolean isHidden(final String panelLabel, final String circuitName, final String circuitId) {
     return matches(hiddenCircuits, panelLabel, circuitName, circuitId, false);
   }
 
   /** The {@code combinedCircuits} name this circuit is a leg of, or null. */
-  public String combinedNameOf(String panelLabel, String circuitName, String circuitId) {
-    for (Map.Entry<String, List<String>> combined : combinedCircuits.entrySet()) {
+  public String combinedNameOf(final String panelLabel, final String circuitName, final String circuitId) {
+    for (final var combined : combinedCircuits.entrySet()) {
       if (matches(combined.getValue(), panelLabel, circuitName, circuitId, false)) {
         return combined.getKey().trim();
       }
@@ -336,8 +336,8 @@ public final class SpanHomeConfig {
   }
 
   /** The first room in {@code rooms} that lists this circuit, or null. */
-  public String roomOf(String panelLabel, String circuitName, String circuitId) {
-    for (Map.Entry<String, List<String>> room : rooms.entrySet()) {
+  public String roomOf(final String panelLabel, final String circuitName, final String circuitId) {
+    for (final var room : rooms.entrySet()) {
       if (room.getKey() != null && !room.getKey().isBlank() && room.getValue() != null
           && matches(room.getValue(), panelLabel, circuitName, circuitId, false)) {
         return room.getKey().trim();
@@ -347,27 +347,27 @@ public final class SpanHomeConfig {
   }
 
   static boolean matches(
-      List<String> patterns, String panelLabel, String circuitName, String circuitId, boolean allowWildcard) {
-    String name = normalise(circuitName);
-    String qualified = normalise(panelLabel) + ":" + name;
-    String id = normalise(circuitId);
-    for (String pattern : patterns) {
+      final List<String> patterns, final String panelLabel, final String circuitName, final String circuitId, final boolean allowWildcard) {
+    final String name = normalise(circuitName);
+    final var qualified = normalise(panelLabel) + ":" + name;
+    final String id = normalise(circuitId);
+    for (final var pattern : patterns) {
       if (pattern == null) {
         continue;
       }
-      String p = normalise(pattern);
+      final String p = normalise(pattern);
       if (allowWildcard && p.equals("*")) {
         return true;
       }
       // "Panel: Name" is written with a space after the colon; compare without it.
-      String compact = p.replaceAll("\\s*:\\s*", ":");
+      final var compact = p.replaceAll("\\s*:\\s*", ":");
       if (p.equals(name) || compact.equals(qualified) || p.equals(id)) {
         return true;
       }
       // A trailing "*" matches names that start with the rest, for long names: "Master bed*".
       if (p.length() > 1 && p.endsWith("*")) {
-        String prefix = p.substring(0, p.length() - 1);
-        String compactPrefix = compact.substring(0, compact.length() - 1);
+        final var prefix = p.substring(0, p.length() - 1);
+        final var compactPrefix = compact.substring(0, compact.length() - 1);
         if (name.startsWith(prefix) || (compactPrefix.contains(":") && qualified.startsWith(compactPrefix))) {
           return true;
         }
@@ -376,11 +376,11 @@ public final class SpanHomeConfig {
     return false;
   }
 
-  private static String normalise(String value) {
+  private static String normalise(final String value) {
     return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
   }
 
-  private static boolean isBlank(String value) {
+  private static boolean isBlank(final String value) {
     return value == null || value.isBlank();
   }
 }

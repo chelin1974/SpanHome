@@ -24,13 +24,13 @@ public class BridgeStatus {
   }
 
   /** Not started, but it will be retried. */
-  public synchronized void recoverable(String reason) {
+  public synchronized void recoverable(final String reason) {
     this.running = false;
     this.problem = reason;
   }
 
   /** The HomeKit advertisement is dead; only a restart fixes it. */
-  public synchronized void advertisementDead(String reason) {
+  public synchronized void advertisementDead(final String reason) {
     this.advertisementFailure = reason;
   }
 

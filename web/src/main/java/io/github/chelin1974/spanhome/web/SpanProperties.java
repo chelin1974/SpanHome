@@ -38,7 +38,7 @@ public class SpanProperties {
     return dataDirectory;
   }
 
-  public void setDataDirectory(String dataDirectory) {
+  public void setDataDirectory(final String dataDirectory) {
     this.dataDirectory = dataDirectory;
   }
 
@@ -46,7 +46,7 @@ public class SpanProperties {
     return configFile;
   }
 
-  public void setConfigFile(String configFile) {
+  public void setConfigFile(final String configFile) {
     this.configFile = configFile;
   }
 }

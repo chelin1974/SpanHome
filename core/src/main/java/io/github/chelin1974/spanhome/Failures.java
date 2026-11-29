@@ -27,20 +27,20 @@ public final class Failures {
    * already shown is skipped, since JDK and library wrappers routinely copy the cause's
    * message upwards and repeating it adds nothing.
    */
-  public static String describe(Throwable error) {
+  public static String describe(final Throwable error) {
     if (error == null) {
       return "unknown failure";
     }
 
-    StringBuilder description = new StringBuilder();
+    final var description = new StringBuilder();
     String last = null;
     // Identity-based, because a cause chain can be cyclic and equals() on exceptions is
     // identity anyway; this just makes the guard explicit.
-    Set<Throwable> seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    final Set<Throwable> seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 
-    for (Throwable current = error; current != null && seen.add(current); ) {
-      String message = current.getMessage();
-      String part =
+    for (var current = error; current != null && seen.add(current); ) {
+      final var message = current.getMessage();
+      final String part =
           message == null || message.isBlank()
               ? current.getClass().getSimpleName()
               : message.strip();

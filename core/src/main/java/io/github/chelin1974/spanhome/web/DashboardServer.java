@@ -76,7 +76,7 @@ public final class DashboardServer implements AutoCloseable {
    */
   private final Supplier<String> advertisementFailure;
 
-  public DashboardServer(int port, DashboardModel model, PrometheusHistory history, String passcode)
+  public DashboardServer(final int port, final DashboardModel model, final PrometheusHistory history, final String passcode)
       throws IOException {
     this(port, model, history, passcode, () -> null);
   }
@@ -85,15 +85,15 @@ public final class DashboardServer implements AutoCloseable {
    * @param advertisementFailure returns why HomeKit cannot reach the bridge, or null when
    *     it can; drives {@code /healthz}
    */
-  public DashboardServer(int port, DashboardModel model, PrometheusHistory history, String passcode,
-      Supplier<String> advertisementFailure) throws IOException {
+  public DashboardServer(final int port, final DashboardModel model, final PrometheusHistory history, final String passcode,
+      final Supplier<String> advertisementFailure) throws IOException {
     this.advertisementFailure = advertisementFailure == null ? () -> null : advertisementFailure;
     this.model = model;
     this.history = history;
     this.passcode = passcode == null || passcode.isBlank() ? null : passcode.getBytes(StandardCharsets.UTF_8);
     this.server = HttpServer.create(new InetSocketAddress(port), 0);
     this.executor = Executors.newFixedThreadPool(4, r -> {
-      Thread t = new Thread(r, "span-home-web");
+      final var t = new Thread(r, "span-home-web");
       t.setDaemon(true);
       return t;
     });
@@ -113,9 +113,9 @@ public final class DashboardServer implements AutoCloseable {
     return passcode != null;
   }
 
-  private void handle(HttpExchange exchange) throws IOException {
+  private void handle(final HttpExchange exchange) throws IOException {
     try (exchange) {
-      InetAddress remote = exchange.getRemoteAddress().getAddress();
+      final var remote = exchange.getRemoteAddress().getAddress();
 
       // Answered before the home-network check, deliberately. This is a supervisor's
       // liveness endpoint, and a probe that got a 403 would fail forever and restart the
@@ -133,8 +133,8 @@ public final class DashboardServer implements AutoCloseable {
         send(exchange, 403, Map.of("error", "This dashboard only answers devices on the home network."));
         return;
       }
-      String path = exchange.getRequestURI().getPath();
-      String method = exchange.getRequestMethod();
+      final var path = exchange.getRequestURI().getPath();
+      final var method = exchange.getRequestMethod();
 
       if (method.equals("GET") && (path.equals("/") || path.equals("/index.html"))) {
         page(exchange);
@@ -143,8 +143,8 @@ public final class DashboardServer implements AutoCloseable {
       } else if (method.equals("GET") && path.equals("/api/history")) {
         history(exchange);
       } else {
-        Matcher relay = RELAY.matcher(path);
-        Matcher detail = DETAIL.matcher(path);
+        final var relay = RELAY.matcher(path);
+        final var detail = DETAIL.matcher(path);
         if (relay.matches() && method.equals("POST")) {
           relay(exchange, relay.group(1), remote);
         } else if (detail.matches() && method.equals("GET")) {
@@ -158,9 +158,9 @@ public final class DashboardServer implements AutoCloseable {
     }
   }
 
-  private void page(HttpExchange exchange) throws IOException {
+  private void page(final HttpExchange exchange) throws IOException {
     byte[] html;
-    try (InputStream in = DashboardServer.class.getResourceAsStream("/dashboard/index.html")) {
+    try (var in = DashboardServer.class.getResourceAsStream("/dashboard/index.html")) {
       if (in == null) {
         send(exchange, 500, Map.of("error", "The dashboard page is missing from the jar."));
         return;
@@ -170,18 +170,18 @@ public final class DashboardServer implements AutoCloseable {
     exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
     exchange.getResponseHeaders().set("Cache-Control", "no-store");
     exchange.sendResponseHeaders(200, html.length);
-    try (OutputStream out = exchange.getResponseBody()) {
+    try (var out = exchange.getResponseBody()) {
       out.write(html);
     }
   }
 
-  private void history(HttpExchange exchange) throws IOException {
+  private void history(final HttpExchange exchange) throws IOException {
     if (history == null) {
       send(exchange, 200, Map.of("available", false, "reason", "No Prometheus is configured, so there is no history to show."));
       return;
     }
     try {
-      Map<String, Object> body = new java.util.LinkedHashMap<>(history.last24Hours(System.currentTimeMillis()));
+      final var body = new java.util.LinkedHashMap<String, Object>(history.last24Hours(System.currentTimeMillis()));
       body.put("available", true);
       send(exchange, 200, body);
     } catch (Exception e) {
@@ -190,8 +190,8 @@ public final class DashboardServer implements AutoCloseable {
     }
   }
 
-  private void detail(HttpExchange exchange, String circuitId) throws IOException {
-    java.util.Optional<java.util.List<String>> legs = model.legsOf(circuitId);
+  private void detail(final HttpExchange exchange, final String circuitId) throws IOException {
+    final var legs = model.legsOf(circuitId);
     if (legs.isEmpty()) {
       send(exchange, 404, Map.of("error", "No such circuit."));
       return;
@@ -201,7 +201,7 @@ public final class DashboardServer implements AutoCloseable {
       return;
     }
     try {
-      Map<String, Object> body = new java.util.LinkedHashMap<>(history.circuitDetail(legs.get(), System.currentTimeMillis()));
+      final var body = new java.util.LinkedHashMap<String, Object>(history.circuitDetail(legs.get(), System.currentTimeMillis()));
       body.put("available", true);
       send(exchange, 200, body);
     } catch (Exception e) {
@@ -210,19 +210,19 @@ public final class DashboardServer implements AutoCloseable {
     }
   }
 
-  private void relay(HttpExchange exchange, String circuitId, InetAddress remote) throws IOException {
+  private void relay(final HttpExchange exchange, final String circuitId, final InetAddress remote) throws IOException {
     if (passcode == null) {
       send(exchange, 403, Map.of("error", "Switching from the dashboard is off. Set dashboardPasscode in span-home.config.json to turn it on."));
       return;
     }
-    String who = remote.getHostAddress();
-    Failures f = failures.computeIfAbsent(who, k -> new Failures());
+    final var who = remote.getHostAddress();
+    final var f = failures.computeIfAbsent(who, k -> new Failures());
     synchronized (f) {
       if (Instant.now().isBefore(f.lockedUntil)) {
         send(exchange, 429, Map.of("error", "Too many wrong passcodes. Try again in a few minutes."));
         return;
       }
-      String given = exchange.getRequestHeaders().getFirst("X-Passcode");
+      final var given = exchange.getRequestHeaders().getFirst("X-Passcode");
       if (given == null || !MessageDigest.isEqual(passcode, given.getBytes(StandardCharsets.UTF_8))) {
         f.count++;
         if (f.count >= MAX_FAILURES) {
@@ -247,8 +247,8 @@ public final class DashboardServer implements AutoCloseable {
       send(exchange, 400, Map.of("error", "Send {\"on\": true} or {\"on\": false}."));
       return;
     }
-    boolean on = body.get("on").asBoolean();
-    RelayResult result = model.setRelay(circuitId, on);
+    final var on = body.get("on").asBoolean();
+    final var result = model.setRelay(circuitId, on);
     switch (result) {
       case OK -> {
         log.info("dashboard: {} turned circuit {} {}", who, circuitId, on ? "on" : "off");
@@ -269,8 +269,8 @@ public final class DashboardServer implements AutoCloseable {
    * bridge. JmDNS does not recover, so a restart is the only fix and a failing probe is
    * how the supervisor learns to perform one.
    */
-  private void healthz(HttpExchange exchange) throws IOException {
-    String failure = advertisementFailure.get();
+  private void healthz(final HttpExchange exchange) throws IOException {
+    final var failure = advertisementFailure.get();
     if (failure == null) {
       send(exchange, 200, Map.of("status", "ok", "discoverable", true));
     } else {
@@ -285,7 +285,7 @@ public final class DashboardServer implements AutoCloseable {
    * than reimplementing it: the two front ends must agree on what counts as the home network,
    * and a second copy of this is a second thing to get wrong.
    */
-  public static boolean isLocal(InetAddress address) {
+  public static boolean isLocal(final InetAddress address) {
     if (address == null) {
       return false;
     }
@@ -293,18 +293,18 @@ public final class DashboardServer implements AutoCloseable {
       return true;
     }
     if (address instanceof Inet6Address) {
-      byte first = address.getAddress()[0];
+      final byte first = address.getAddress()[0];
       return (first & 0xfe) == 0xfc; // fc00::/7
     }
     return false;
   }
 
   private static void send(HttpExchange exchange, int status, Object body) throws IOException {
-    byte[] bytes = MAPPER.writeValueAsBytes(body);
+    final var bytes = MAPPER.writeValueAsBytes(body);
     exchange.getResponseHeaders().set("Content-Type", "application/json");
     exchange.getResponseHeaders().set("Cache-Control", "no-store");
     exchange.sendResponseHeaders(status, bytes.length);
-    try (OutputStream out = exchange.getResponseBody()) {
+    try (var out = exchange.getResponseBody()) {
       out.write(bytes);
     }
   }

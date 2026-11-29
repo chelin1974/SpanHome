@@ -38,7 +38,7 @@ public final class PowerSensor implements LightSensorAccessory, AccessoryWithNam
   private volatile double lastReported = Double.NaN;
   private volatile List<Service> services;
 
-  public PowerSensor(int id, String name, String serial, DoubleSupplier watts, ScheduledExecutorService scheduler) {
+  public PowerSensor(final int id, final String name, final String serial, final DoubleSupplier watts, final ScheduledExecutorService scheduler) {
     this.id = id;
     this.name = name;
     this.serial = serial;
@@ -53,8 +53,8 @@ public final class PowerSensor implements LightSensorAccessory, AccessoryWithNam
    * goes out as that floor (the Home app shows 0) rather than as 0, which HAP-Java would
    * clamp and warn about on every read.
    */
-  public static double toLux(double watts) {
-    double rounded = Math.round(Math.max(0, watts));
+  public static double toLux(final double watts) {
+    final var rounded = Math.round(Math.max(0, watts));
     return Math.min(
         CurrentAmbientLightLevelCharacteristic.DEFAULT_MAX_VALUE,
         Math.max(CurrentAmbientLightLevelCharacteristic.DEFAULT_MIN_VALUE, rounded));
@@ -67,7 +67,7 @@ public final class PowerSensor implements LightSensorAccessory, AccessoryWithNam
   /** Notifies Home if the reading moved by at least a watt since the last notification. */
   void refresh() {
     try {
-      double now = watts();
+      final var now = watts();
       if (Double.isNaN(lastReported) || Math.abs(now - lastReported) >= 1.0) {
         lastReported = now;
         fire(onLux);
@@ -84,7 +84,7 @@ public final class PowerSensor implements LightSensorAccessory, AccessoryWithNam
   }
 
   @Override
-  public void subscribeCurrentAmbientLightLevel(HomekitCharacteristicChangeCallback callback) {
+  public void subscribeCurrentAmbientLightLevel(final HomekitCharacteristicChangeCallback callback) {
     onLux.set(callback);
   }
 
@@ -96,7 +96,7 @@ public final class PowerSensor implements LightSensorAccessory, AccessoryWithNam
   @Override
   public synchronized List<Service> getServices() {
     if (services == null) {
-      LightSensorService sensor = new LightSensorService(this);
+      final var sensor = new LightSensorService(this);
       sensor.addCharacteristic(
           EveCharacteristics.readOnly(
               EveCharacteristics.CONSUMPTION, "Consumption", 1_000_000, 0.1, "W",
@@ -140,8 +140,8 @@ public final class PowerSensor implements LightSensorAccessory, AccessoryWithNam
     return CompletableFuture.completedFuture("1.0.0");
   }
 
-  private static void fire(AtomicReference<HomekitCharacteristicChangeCallback> callback) {
-    HomekitCharacteristicChangeCallback current = callback.get();
+  private static void fire(final AtomicReference<HomekitCharacteristicChangeCallback> callback) {
+    final var current = callback.get();
     if (current != null) {
       current.changed();
     }

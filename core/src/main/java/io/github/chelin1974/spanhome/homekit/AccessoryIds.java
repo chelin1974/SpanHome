@@ -31,12 +31,12 @@ public final class AccessoryIds {
   private final Map<String, Integer> ids;
   private boolean dirty;
 
-  private AccessoryIds(Path file, Map<String, Integer> ids) {
+  private AccessoryIds(final Path file, final Map<String, Integer> ids) {
     this.file = file;
     this.ids = ids;
   }
 
-  public static AccessoryIds load(Path file) {
+  public static AccessoryIds load(final Path file) {
     if (!Files.exists(file)) {
       return new AccessoryIds(file, new TreeMap<>());
     }
@@ -50,12 +50,12 @@ public final class AccessoryIds {
   }
 
   /** The ID for {@code key}, assigning the next free one the first time. */
-  public synchronized int idFor(String key) {
-    Integer existing = ids.get(key);
+  public synchronized int idFor(final String key) {
+    final var existing = ids.get(key);
     if (existing != null) {
       return existing;
     }
-    int next = ids.values().stream().mapToInt(Integer::intValue).max().orElse(FIRST_ID - 1) + 1;
+    final var next = ids.values().stream().mapToInt(Integer::intValue).max().orElse(FIRST_ID - 1) + 1;
     ids.put(key, next);
     dirty = true;
     return next;
@@ -67,12 +67,12 @@ public final class AccessoryIds {
       return;
     }
     try {
-      Path absolute = file.toAbsolutePath();
-      Path directory = absolute.getParent();
+      final var absolute = file.toAbsolutePath();
+      final var directory = absolute.getParent();
       if (directory != null) {
         Files.createDirectories(directory);
       }
-      Path temp = Files.createTempFile(directory, ".span-accessories", ".tmp");
+      final Path temp = Files.createTempFile(directory, ".span-accessories", ".tmp");
       Files.writeString(temp, MAPPER.writeValueAsString(ids));
       Files.move(temp, absolute, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
       dirty = false;

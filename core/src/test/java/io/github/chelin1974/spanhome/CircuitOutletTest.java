@@ -36,14 +36,14 @@ class CircuitOutletTest {
     scheduler.shutdownNow();
   }
 
-  private CircuitOutlet outlet(boolean switchable) {
+  private CircuitOutlet outlet(final boolean switchable) {
     return new CircuitOutlet(
         2, HOT_TUB, "Hot Tub", PANEL, tree, switchable,
         (id, closed) -> commands.add(id + "=" + (closed ? "CLOSED" : "OPEN")),
         scheduler);
   }
 
-  private CircuitOutlet combined(java.util.Set<String> failing) {
+  private CircuitOutlet combined(final java.util.Set<String> failing) {
     return new CircuitOutlet(
         2, List.of(HOT_TUB, PanelFixture.FRIDGE), "Garage", PANEL, tree, true,
         (id, closed) -> {
@@ -58,9 +58,9 @@ class CircuitOutletTest {
   @Test
   @DisplayName("a combined circuit switches every leg, sums watts, and is on while any leg is on")
   void combinedSwitchesTogether() throws Exception {
-    CircuitOutlet outlet = combined(java.util.Set.of());
+    final var outlet = combined(java.util.Set.of());
     assertTrue(outlet.isCombined());
-    double sum = io.github.chelin1974.spanhome.span.SpanReadings.consumptionWatts(tree, HOT_TUB)
+    final var sum = io.github.chelin1974.spanhome.span.SpanReadings.consumptionWatts(tree, HOT_TUB)
         + io.github.chelin1974.spanhome.span.SpanReadings.consumptionWatts(tree, PanelFixture.FRIDGE);
     assertEquals(sum, outlet.watts(), 1e-9);
 
@@ -78,7 +78,7 @@ class CircuitOutletTest {
   @Test
   @DisplayName("when a leg can't be switched, the legs already switched are put back")
   void combinedRollsBack() throws Exception {
-    CircuitOutlet outlet = combined(java.util.Set.of(PanelFixture.FRIDGE));
+    final var outlet = combined(java.util.Set.of(PanelFixture.FRIDGE));
     outlet.setPowerState(false);
     assertEquals(List.of(HOT_TUB + "=OPEN", HOT_TUB + "=CLOSED"), commands);
     assertTrue(outlet.getPowerState().get(), "shows the real state, not the request");
@@ -87,7 +87,7 @@ class CircuitOutletTest {
   @Test
   @DisplayName("on reflects the relay, and in-use reflects the load")
   void reads() throws Exception {
-    CircuitOutlet outlet = outlet(true);
+    final var outlet = outlet(true);
     assertTrue(outlet.getPowerState().get());
     assertTrue(outlet.getOutletInUse().get());
 
@@ -100,7 +100,7 @@ class CircuitOutletTest {
   @Test
   @DisplayName("a switchable circuit sends OPEN to turn off, and shows the change at once")
   void switchesOff() throws Exception {
-    CircuitOutlet outlet = outlet(true);
+    final var outlet = outlet(true);
     outlet.setPowerState(false);
 
     assertEquals(List.of(HOT_TUB + "=OPEN"), commands);
@@ -110,7 +110,7 @@ class CircuitOutletTest {
   @Test
   @DisplayName("the panel's own report replaces the optimistic value")
   void panelReportWins() throws Exception {
-    CircuitOutlet outlet = outlet(true);
+    final var outlet = outlet(true);
     outlet.setPowerState(false);
     // The panel refused, say, and republished CLOSED.
     tree.accept("ebus/5/" + HOT_TUB + "/switch/relay", "OPEN");
@@ -122,8 +122,8 @@ class CircuitOutletTest {
   @Test
   @DisplayName("a read-only circuit never sends a command, and snaps back")
   void readOnly() throws Exception {
-    CircuitOutlet outlet = outlet(false);
-    AtomicInteger refreshes = new AtomicInteger();
+    final var outlet = outlet(false);
+    final var refreshes = new AtomicInteger();
     outlet.subscribePowerState(refreshes::incrementAndGet);
 
     outlet.setPowerState(false);
@@ -137,9 +137,11 @@ class CircuitOutletTest {
   @Test
   @DisplayName("a failed command reverts to the real state")
   void failedCommand() throws Exception {
-    CircuitOutlet outlet =
+    final var outlet =
         new CircuitOutlet(2, HOT_TUB, "Hot Tub", PANEL, tree, true,
-            (id, closed) -> { throw new IllegalStateException("broker down"); }, scheduler);
+            (id, closed) -> {
+              throw new IllegalStateException("broker down");
+            }, scheduler);
     outlet.setPowerState(false);
     assertTrue(outlet.getPowerState().get());
   }
@@ -147,8 +149,8 @@ class CircuitOutletTest {
   @Test
   @DisplayName("in-use changes are pushed at once; watt updates are rate-limited")
   void meterEvents() {
-    CircuitOutlet outlet = outlet(true);
-    AtomicInteger inUse = new AtomicInteger();
+    final var outlet = outlet(true);
+    final var inUse = new AtomicInteger();
     outlet.subscribeOutletInUse(inUse::incrementAndGet);
 
     tree.accept("ebus/5/" + HOT_TUB + "/meter/active-power", "-0.5");
@@ -162,7 +164,7 @@ class CircuitOutletTest {
   @Test
   @DisplayName("exposes the outlet plus Eve's four power characteristics")
   void services() {
-    CircuitOutlet outlet = outlet(true);
+    final var outlet = outlet(true);
     // On, In Use, Name, then Consumption, Total Consumption, Voltage, Current.
     assertEquals(7, outlet.getServices().get(0).getCharacteristics().size());
     assertTrue(outlet.getServices() == outlet.getServices(), "built once");

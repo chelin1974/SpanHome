@@ -47,7 +47,7 @@ public final class BackupBattery implements ContactSensorAccessory, BatteryAcces
   private volatile List<Service> services;
   private volatile BatteryFlow lastFlow;
 
-  public BackupBattery(int id, String name, HomieTree tree, String bessId) {
+  public BackupBattery(final int id, final String name, final HomieTree tree, final String bessId) {
     this.id = id;
     this.name = name;
     this.tree = tree;
@@ -56,14 +56,14 @@ public final class BackupBattery implements ContactSensorAccessory, BatteryAcces
   }
 
   /** Called for every property change anywhere in this panel's tree. */
-  public void propertyChanged(String deviceId, String node, String property) {
+  public void propertyChanged(final String deviceId, final String node, final String property) {
     if (node.equals("grid") && property.equals("islanding-state")) {
       fire(onGrid);
     } else if (deviceId.equals(bessId) && node.equals("soc") && property.equals("soc")) {
       fire(onLevel);
       fire(onLow);
     } else if (deviceId.equals(tree.rootId()) && node.equals("power-flows") && property.equals("battery")) {
-      BatteryFlow flow = SpanReadings.batteryFlow(tree);
+      final BatteryFlow flow = SpanReadings.batteryFlow(tree);
       if (flow != lastFlow) {
         lastFlow = flow;
         fire(onCharging);
@@ -81,7 +81,7 @@ public final class BackupBattery implements ContactSensorAccessory, BatteryAcces
   }
 
   @Override
-  public void subscribeContactState(HomekitCharacteristicChangeCallback callback) {
+  public void subscribeContactState(final HomekitCharacteristicChangeCallback callback) {
     onGrid.set(callback);
   }
 
@@ -99,7 +99,7 @@ public final class BackupBattery implements ContactSensorAccessory, BatteryAcces
 
   @Override
   public CompletableFuture<StatusLowBatteryEnum> getLowBatteryState() {
-    boolean low =
+    final var low =
         SpanReadings.stateOfCharge(tree, bessId).map(soc -> soc < SpanReadings.LOW_BATTERY_PERCENT).orElse(false);
     return CompletableFuture.completedFuture(low ? StatusLowBatteryEnum.LOW : StatusLowBatteryEnum.NORMAL);
   }
@@ -111,17 +111,17 @@ public final class BackupBattery implements ContactSensorAccessory, BatteryAcces
   }
 
   @Override
-  public void subscribeBatteryLevel(HomekitCharacteristicChangeCallback callback) {
+  public void subscribeBatteryLevel(final HomekitCharacteristicChangeCallback callback) {
     onLevel.set(callback);
   }
 
   @Override
-  public void subscribeLowBatteryState(HomekitCharacteristicChangeCallback callback) {
+  public void subscribeLowBatteryState(final HomekitCharacteristicChangeCallback callback) {
     onLow.set(callback);
   }
 
   @Override
-  public void subscribeBatteryChargingState(HomekitCharacteristicChangeCallback callback) {
+  public void subscribeBatteryChargingState(final HomekitCharacteristicChangeCallback callback) {
     onCharging.set(callback);
   }
 
@@ -145,8 +145,8 @@ public final class BackupBattery implements ContactSensorAccessory, BatteryAcces
   @Override
   public synchronized List<Service> getServices() {
     if (services == null) {
-      ContactSensorService grid = new ContactSensorService(this);
-      BatteryService battery = new BatteryService(this);
+      final var grid = new ContactSensorService(this);
+      final var battery = new BatteryService(this);
       // Only the grid sensor is listed: HAP-Java registers linked services itself, so
       // listing the battery too would register it twice, and iOS then rejects the whole
       // accessory list ("Duplicate key BatteryService").
@@ -195,8 +195,8 @@ public final class BackupBattery implements ContactSensorAccessory, BatteryAcces
         HomeKitNames.firmware(tree.value(bessId, "info", "firmware-version").orElse(null)));
   }
 
-  private static void fire(AtomicReference<HomekitCharacteristicChangeCallback> callback) {
-    HomekitCharacteristicChangeCallback current = callback.get();
+  private static void fire(final AtomicReference<HomekitCharacteristicChangeCallback> callback) {
+    final var current = callback.get();
     if (current != null) {
       current.changed();
     }

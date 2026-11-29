@@ -47,7 +47,7 @@ class MirroredSourcesTest {
   private static final Map<String, String> MIRRORED = mirrored();
 
   private static Map<String, String> mirrored() {
-    Map<String, String> files = new LinkedHashMap<>();
+    final var files = new LinkedHashMap<String, String>();
     files.put("AccessoryIds", "src/main/java/io/github/chelin1974/spanhome/homekit/AccessoryIds.java");
     files.put("FileAuthInfo", "src/main/java/io/github/chelin1974/spanhome/homekit/FileAuthInfo.java");
     files.put("HomeKitNames", "src/main/java/io/github/chelin1974/spanhome/homekit/HomeKitNames.java");
@@ -59,11 +59,11 @@ class MirroredSourcesTest {
 
   @Test
   void mirroredSourcesMatchTheRecordedDigests() throws IOException {
-    Map<String, String> expected = readDigests();
-    Map<String, String> actual = new LinkedHashMap<>();
+    final Map<String, String> expected = readDigests();
+    final var actual = new LinkedHashMap<String, String>();
 
-    for (Map.Entry<String, String> entry : MIRRORED.entrySet()) {
-      Path file = Path.of(entry.getValue());
+    for (final var entry : MIRRORED.entrySet()) {
+      final Path file = Path.of(entry.getValue());
       assertTrue(
           Files.isReadable(file),
           "mirrored source is missing: " + file + " (did it move? update MIRRORED)");
@@ -91,8 +91,8 @@ class MirroredSourcesTest {
    *
    * <p>Line endings are normalised too, so a checkout with CRLF does not fail this.
    */
-  static String digest(String source) {
-    String normalised =
+  static String digest(final String source) {
+    final var normalised =
         source
             .replace("\r\n", "\n")
             .lines()
@@ -103,10 +103,10 @@ class MirroredSourcesTest {
             .replaceAll("\\.(daikin|span|cellgate)-", ".SLUG-");
 
     try {
-      byte[] hash =
+      final var hash =
           MessageDigest.getInstance("SHA-256")
               .digest(normalised.getBytes(StandardCharsets.UTF_8));
-      StringBuilder hex = new StringBuilder(hash.length * 2);
+      final var hex = new StringBuilder(hash.length * 2);
       for (byte b : hash) {
         hex.append(String.format("%02x", b));
       }
@@ -117,20 +117,20 @@ class MirroredSourcesTest {
   }
 
   private static Map<String, String> readDigests() throws IOException {
-    Path file = Path.of("src/test/resources/mirrored-sources.sha256");
-    Map<String, String> digests = new LinkedHashMap<>();
-    for (String line : Files.readAllLines(file)) {
-      String trimmed = line.strip();
+    final Path file = Path.of("src/test/resources/mirrored-sources.sha256");
+    final var digests = new LinkedHashMap<String, String>();
+    for (final var line : Files.readAllLines(file)) {
+      final var trimmed = line.strip();
       if (trimmed.isEmpty() || trimmed.startsWith("#")) {
         continue;
       }
-      List<String> parts = List.of(trimmed.split("\\s+"));
+      final var parts = List.of(trimmed.split("\\s+"));
       digests.put(parts.get(0), parts.get(1));
     }
     return digests;
   }
 
-  private static String render(Map<String, String> digests) {
+  private static String render(final Map<String, String> digests) {
     return digests.entrySet().stream()
         .map(e -> e.getKey() + " " + e.getValue())
         .sorted()

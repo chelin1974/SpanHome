@@ -29,7 +29,7 @@ public class HistoryService {
   private final PrometheusHistory history;
 
   /** @param base the Prometheus base URL, or null when none is configured */
-  public HistoryService(URI base) {
+  public HistoryService(final URI base) {
     this.history = base == null ? null : new PrometheusHistory(base);
   }
 
@@ -38,12 +38,12 @@ public class HistoryService {
   }
 
   /** The last 24 hours across every circuit. */
-  public Map<String, Object> last24Hours(long nowMillis) {
+  public Map<String, Object> last24Hours(final long nowMillis) {
     return answer(() -> history.last24Hours(nowMillis));
   }
 
   /** One circuit's longer history, by the panel legs that make it up. */
-  public Map<String, Object> circuitDetail(List<String> legs, long nowMillis) {
+  public Map<String, Object> circuitDetail(final List<String> legs, final long nowMillis) {
     return answer(() -> history.circuitDetail(legs, nowMillis));
   }
 
@@ -51,12 +51,12 @@ public class HistoryService {
     Map<String, Object> run() throws Exception;
   }
 
-  private Map<String, Object> answer(Query query) {
+  private Map<String, Object> answer(final Query query) {
     if (history == null) {
       return Map.of("available", false, "reason", NOT_CONFIGURED);
     }
     try {
-      Map<String, Object> body = new LinkedHashMap<>(query.run());
+      final var body = new LinkedHashMap<String, Object>(query.run());
       body.put("available", true);
       return body;
     } catch (Exception e) {

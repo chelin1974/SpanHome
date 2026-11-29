@@ -53,9 +53,9 @@ public class RelayController {
     Instant lockedUntil = Instant.EPOCH;
   }
 
-  public RelayController(SpanHomeBridge bridge, SpanHomeConfig config) {
+  public RelayController(final SpanHomeBridge bridge, final SpanHomeConfig config) {
     this.bridge = bridge;
-    String configured = config.dashboardPasscode;
+    final var configured = config.dashboardPasscode;
     this.passcode =
         configured == null || configured.isBlank()
             ? null
@@ -66,10 +66,10 @@ public class RelayController {
       path = "/api/circuits/{circuitId}/relay",
       produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<Map<String, Object>> relay(
-      @PathVariable String circuitId,
-      @RequestHeader(name = "X-Passcode", required = false) String given,
-      @RequestBody(required = false) Map<String, Object> body,
-      HttpServletRequest request) {
+      @PathVariable final String circuitId,
+      @RequestHeader(name = "X-Passcode", required = false) final String given,
+      @RequestBody(required = false) final Map<String, Object> body,
+      final HttpServletRequest request) {
 
     if (passcode == null) {
       return ResponseEntity.status(403)
@@ -80,8 +80,8 @@ public class RelayController {
                       + "span-home.config.json to turn it on."));
     }
 
-    String who = request.getRemoteAddr();
-    Failures record = failures.computeIfAbsent(who, key -> new Failures());
+    final var who = request.getRemoteAddr();
+    final var record = failures.computeIfAbsent(who, key -> new Failures());
     synchronized (record) {
       if (Instant.now().isBefore(record.lockedUntil)) {
         return ResponseEntity.status(429)
@@ -104,7 +104,7 @@ public class RelayController {
       record.count = 0;
     }
 
-    Object on = body == null ? null : body.get("on");
+    final Object on = body == null ? null : body.get("on");
     if (!(on instanceof Boolean wanted)) {
       return ResponseEntity.badRequest()
           .body(Map.of("error", "Send {\"on\": true} or {\"on\": false}."));
@@ -114,7 +114,7 @@ public class RelayController {
         .model()
         .map(
             model -> {
-              RelayResult result = model.setRelay(circuitId, wanted);
+              final var result = model.setRelay(circuitId, wanted);
               return switch (result) {
                 case OK -> {
                   log.info(

@@ -26,10 +26,10 @@ public class BridgeConfiguration {
    * @throws IllegalStateException with the candidate paths named when there is no file, since
    *     a bridge with no configuration cannot start and guessing would be worse
    */
-  static Path locate(SpanProperties properties) {
-    String configured = properties.getConfigFile();
+  static Path locate(final SpanProperties properties) {
+    final var configured = properties.getConfigFile();
     if (configured != null && !configured.isBlank()) {
-      Path named = Path.of(configured.strip());
+      final Path named = Path.of(configured.strip());
       if (!Files.isReadable(named)) {
         throw new IllegalStateException(
             "cannot read the configuration file "
@@ -39,8 +39,8 @@ public class BridgeConfiguration {
       return named;
     }
 
-    for (String candidate : DEFAULT_LOCATIONS) {
-      Path path = Path.of(candidate);
+    for (final var candidate : DEFAULT_LOCATIONS) {
+      final Path path = Path.of(candidate);
       if (Files.isReadable(path)) {
         return path;
       }
@@ -56,14 +56,14 @@ public class BridgeConfiguration {
   }
 
   @Bean
-  SpanHomeConfig spanHomeConfig(SpanProperties properties) {
-    Path file = locate(properties);
-    SpanHomeConfig config = SpanHomeConfig.load(file);
+  SpanHomeConfig spanHomeConfig(final SpanProperties properties) {
+    final Path file = locate(properties);
+    final var config = SpanHomeConfig.load(file);
     log.info("configuration read from {}", file.toAbsolutePath());
 
     // A deployment can force where the written files go without editing the user's config.
     // The container uses this so the pairing state cannot land anywhere but the volume.
-    String override = properties.getDataDirectory();
+    final var override = properties.getDataDirectory();
     if (override != null && !override.isBlank()) {
       config.dataDirectory = override.strip();
       log.info("writing to {} (from span.data-directory)", config.dataDirectory().toAbsolutePath());
@@ -73,8 +73,8 @@ public class BridgeConfiguration {
   }
 
   @Bean
-  SpanHomeBridge spanHomeBridge(SpanHomeConfig config) {
-    SpanHomeBridge bridge = new SpanHomeBridge(config);
+  SpanHomeBridge spanHomeBridge(final SpanHomeConfig config) {
+    final var bridge = new SpanHomeBridge(config);
 
     // Only one of the two may bind the dashboard port. Spring is already listening on it by the
     // time the bridge starts - application.yml takes server.port from the same setting - so the
@@ -87,7 +87,7 @@ public class BridgeConfiguration {
   }
 
   @Bean
-  HistoryService historyService(SpanHomeConfig config) {
+  HistoryService historyService(final SpanHomeConfig config) {
     return new HistoryService(config.prometheusUri().orElse(null));
   }
 }

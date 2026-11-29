@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 
 class ConfigAndStorageTest {
 
-  private static SpanHomeConfig config(String json) throws Exception {
-    Path file = Files.createTempDirectory("span").resolve("span-home.config.json");
+  private static SpanHomeConfig config(final String json) throws Exception {
+    final var file = Files.createTempDirectory("span").resolve("span-home.config.json");
     Files.writeString(file, json);
     return SpanHomeConfig.load(file);
   }
@@ -27,7 +27,7 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("rooms match circuits by name, panel and name, or ID; the first room listed wins")
   void rooms() throws Exception {
-    SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h2v\"}],"
+    final SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h2v\"}],"
         + "\"rooms\":{\"Kitchen\":[\"oven\",\"Second: Fridge\"],\"Garage\":[\"abc123\",\"Oven\"]}}");
     assertEquals("Kitchen", config.roomOf("Main", "Oven", "x"));
     assertEquals("Kitchen", config.roomOf("Second", "Fridge", "y"));
@@ -39,7 +39,7 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("combinedCircuits names a circuit's group, and needs at least two circuits per entry")
   void combinedCircuits() throws Exception {
-    SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h2v\"}],"
+    final SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h2v\"}],"
         + "\"combinedCircuits\":{\"Garage\":[\"Second: Garage\",\"Second: Garage 2\"]}}");
     assertEquals("Garage", config.combinedNameOf("Second", "Garage 2", "x"));
     assertEquals("Garage", config.combinedNameOf("Second", "Garage", "y"));
@@ -51,7 +51,7 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("a trailing * matches names starting with the rest, optionally on one panel")
   void prefixMatch() throws Exception {
-    SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h2v\"}],"
+    final SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h2v\"}],"
         + "\"rooms\":{\"Bedroom\":[\"Master bed*\"],\"Shop\":[\"Second: Lights*\"]},\"readOnlyCircuits\":[\"AC*\"]}");
     assertEquals("Bedroom", config.roomOf("Second", "Master bed/bathroom Charlie's side", "x"));
     assertEquals("Shop", config.roomOf("Second", "Lights, Outlets / Master bedroom", "x"));
@@ -63,7 +63,7 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("every circuit is switchable when switchCircuits is not given")
   void switchableByDefault() throws Exception {
-    SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h2v\"}]}");
+    final SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h2v\"}]}");
     assertTrue(config.isSwitchable("Main", "Hot Tub", "abc"));
     assertTrue(config.showWattsInHome);
     assertTrue(config.showPanelPower);
@@ -72,31 +72,31 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("readOnlyCircuits overrides switchCircuits, but has no wildcard")
   void readOnlyExceptions() throws Exception {
-    SpanHomeConfig config =
+    final SpanHomeConfig config =
         config("{\"panels\":[{\"serial\":\"a\"}],\"readOnlyCircuits\":[\"Furnace\",\"Main: Sub Zero\"]}");
     assertFalse(config.isSwitchable("Main", "Furnace", "x"));
     assertFalse(config.isSwitchable("Main", "Sub Zero", "x"));
     assertTrue(config.isSwitchable("Second", "Sub Zero", "x"));
     assertTrue(config.isSwitchable("Main", "Oven", "x"));
 
-    SpanHomeConfig star = config("{\"panels\":[{\"serial\":\"a\"}],\"readOnlyCircuits\":[\"*\"]}");
+    final SpanHomeConfig star = config("{\"panels\":[{\"serial\":\"a\"}],\"readOnlyCircuits\":[\"*\"]}");
     assertTrue(star.isSwitchable("Main", "Oven", "x"));
   }
 
   @Test
   @DisplayName("only a circuit named in switchCircuits counts as named, not one matched by *")
   void namedVersusWildcard() throws Exception {
-    SpanHomeConfig all = config("{\"panels\":[{\"serial\":\"a\"}]}");
+    final SpanHomeConfig all = config("{\"panels\":[{\"serial\":\"a\"}]}");
     assertFalse(all.isNamedInSwitchCircuits("Main", "Sub Zero", "x"));
 
-    SpanHomeConfig named = config("{\"panels\":[{\"serial\":\"a\"}],\"switchCircuits\":[\"Sub Zero\"]}");
+    final SpanHomeConfig named = config("{\"panels\":[{\"serial\":\"a\"}],\"switchCircuits\":[\"Sub Zero\"]}");
     assertTrue(named.isNamedInSwitchCircuits("Main", "Sub Zero", "x"));
   }
 
   @Test
   @DisplayName("an explicit switchCircuits list still limits switching to those circuits")
   void explicitList() throws Exception {
-    SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"a\"}],\"switchCircuits\":[\"Pool\"]}");
+    final SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"a\"}],\"switchCircuits\":[\"Pool\"]}");
     assertTrue(config.isSwitchable("Main", "Pool", "x"));
     assertFalse(config.isSwitchable("Main", "Oven", "x"));
   }
@@ -104,28 +104,28 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("switchCircuits matches a name, a panel-qualified name, an ID or *")
   void switchMatching() throws Exception {
-    SpanHomeConfig config =
+    final SpanHomeConfig config =
         config("{\"panels\":[{\"serial\":\"a\"}],\"switchCircuits\":[\"hot tub\",\"Garage: EV Charger\",\"ID-1\"]}");
     assertTrue(config.isSwitchable("Main", "Hot Tub", "x"));
     assertTrue(config.isSwitchable("Garage", "EV Charger", "x"));
     assertFalse(config.isSwitchable("Main", "EV Charger", "x"), "qualified to the Garage panel only");
     assertTrue(config.isSwitchable("Main", "Other", "id-1"));
 
-    SpanHomeConfig all = config("{\"panels\":[{\"serial\":\"a\"}],\"switchCircuits\":[\"*\"]}");
+    final SpanHomeConfig all = config("{\"panels\":[{\"serial\":\"a\"}],\"switchCircuits\":[\"*\"]}");
     assertTrue(all.isSwitchable("Main", "Anything", "x"));
   }
 
   @Test
   @DisplayName("* does not hide every circuit")
   void hiddenNoWildcard() throws Exception {
-    SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"a\"}],\"hiddenCircuits\":[\"*\"]}");
+    final SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"a\"}],\"hiddenCircuits\":[\"*\"]}");
     assertFalse(config.isHidden("Main", "Hot Tub", "x"));
   }
 
   @Test
   @DisplayName("the host defaults to the panel's .local name")
   void defaultHost() throws Exception {
-    SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h35\",\"name\":\"Garage\"}]}");
+    final SpanHomeConfig config = config("{\"panels\":[{\"serial\":\"nj-2410-00h35\",\"name\":\"Garage\"}]}");
     assertEquals("span-nj-2410-00h35.local", config.panels.get(0).host());
     assertEquals("Garage", config.panels.get(0).label());
   }
@@ -133,20 +133,20 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("a config with no panels is rejected with a usable message")
   void noPanels() {
-    ConfigException error = assertThrows(ConfigException.class, () -> config("{}"));
+    final ConfigException error = assertThrows(ConfigException.class, () -> config("{}"));
     assertTrue(error.getMessage().contains("serial"), error.getMessage());
   }
 
   @Test
   @DisplayName("accessory IDs survive a restart, and new circuits get new IDs")
   void stableIds() throws Exception {
-    Path file = Files.createTempDirectory("span").resolve("ids.json");
-    AccessoryIds first = AccessoryIds.load(file);
-    int hotTub = first.idFor("hot-tub");
-    int fridge = first.idFor("fridge");
+    final var file = Files.createTempDirectory("span").resolve("ids.json");
+    final var first = AccessoryIds.load(file);
+    final var hotTub = first.idFor("hot-tub");
+    final var fridge = first.idFor("fridge");
     first.save();
 
-    AccessoryIds second = AccessoryIds.load(file);
+    final var second = AccessoryIds.load(file);
     assertEquals(fridge, second.idFor("fridge"));
     assertEquals(hotTub, second.idFor("hot-tub"));
     assertEquals(Math.max(hotTub, fridge) + 1, second.idFor("new-circuit"));
@@ -156,8 +156,8 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("credentials are written owner-only and never printed")
   void credentials() throws Exception {
-    Path file = Files.createTempDirectory("span").resolve("creds.json");
-    PanelCredentials.Panel panel = new PanelCredentials.Panel();
+    final var file = Files.createTempDirectory("span").resolve("creds.json");
+    final var panel = new PanelCredentials.Panel();
     panel.serial = "nj-2410-00h2v";
     panel.host = "span-nj-2410-00h2v.local";
     panel.brokerUsername = "nj-2410-00h2v";
@@ -173,16 +173,16 @@ class ConfigAndStorageTest {
   @Test
   @DisplayName("credentials are found whatever case the panel reported its serial in")
   void credentialsIgnoreCase() throws Exception {
-    Path file = Files.createTempDirectory("span").resolve("creds.json");
-    PanelCredentials.Panel panel = new PanelCredentials.Panel();
+    final var file = Files.createTempDirectory("span").resolve("creds.json");
+    final var panel = new PanelCredentials.Panel();
     panel.serial = "NJ-2410-00H2V";
     panel.brokerPassword = "pw";
     PanelCredentials.load(file).put(panel);
 
-    PanelCredentials loaded = PanelCredentials.load(file);
+    final var loaded = PanelCredentials.load(file);
     assertTrue(loaded.get("nj-2410-00h2v").isPresent());
 
-    PanelCredentials.Panel again = new PanelCredentials.Panel();
+    final var again = new PanelCredentials.Panel();
     again.serial = "nj-2410-00h2v";
     again.brokerPassword = "pw2";
     loaded.put(again);

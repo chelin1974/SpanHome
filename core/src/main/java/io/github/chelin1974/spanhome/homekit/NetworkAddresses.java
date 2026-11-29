@@ -40,7 +40,7 @@ public final class NetworkAddresses {
    *
    * @param configured an explicit {@code bindAddress} from the config, or null to choose
    */
-  public static InetAddress resolve(String configured) throws UnknownHostException {
+  public static InetAddress resolve(final String configured) throws UnknownHostException {
     if (configured != null && !configured.isBlank()) {
       return InetAddress.getByName(configured.trim());
     }
@@ -49,17 +49,17 @@ public final class NetworkAddresses {
 
   /** Every interface address that could plausibly be the home LAN. */
   public static List<Candidate> candidates() {
-    List<Candidate> found = new ArrayList<>();
+    final var found = new ArrayList<Candidate>();
     try {
-      for (NetworkInterface nic : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+      for (final var nic : Collections.list(NetworkInterface.getNetworkInterfaces())) {
         if (!nic.isUp() || nic.isLoopback() || nic.isVirtual() || nic.isPointToPoint()) {
           continue;
         }
-        String name = nic.getName().toLowerCase(Locale.ROOT);
+        final var name = nic.getName().toLowerCase(Locale.ROOT);
         if (isIgnored(name)) {
           continue;
         }
-        for (InetAddress address : Collections.list(nic.getInetAddresses())) {
+        for (final var address : Collections.list(nic.getInetAddresses())) {
           if (address instanceof Inet4Address && address.isSiteLocalAddress()) {
             found.add(new Candidate(nic.getName(), address));
           }
@@ -72,20 +72,20 @@ public final class NetworkAddresses {
   }
 
   /** Pure choice, so the preference order can be tested without real interfaces. */
-  public static Optional<Candidate> choose(List<Candidate> candidates) {
+  public static Optional<Candidate> choose(final List<Candidate> candidates) {
     return candidates.stream()
         .filter(c -> !isIgnored(c.interfaceName().toLowerCase(Locale.ROOT)))
         .filter(c -> c.address() instanceof Inet4Address && c.address().isSiteLocalAddress())
         .min(Comparator.comparingInt(c -> rank(c.interfaceName())));
   }
 
-  static boolean isIgnored(String name) {
+  static boolean isIgnored(final String name) {
     return IGNORED_PREFIXES.stream().anyMatch(name::startsWith);
   }
 
   /** Lower is better: the usual primary interface first, then other wired/Wi-Fi ones. */
-  private static int rank(String name) {
-    String n = name.toLowerCase(Locale.ROOT);
+  private static int rank(final String name) {
+    final var n = name.toLowerCase(Locale.ROOT);
     if (n.equals("en0") || n.equals("eth0") || n.equals("wlan0")) {
       return 0;
     }
