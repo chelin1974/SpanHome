@@ -30,7 +30,7 @@ public class DashboardController {
   private final HistoryService history;
 
   public DashboardController(
-      SpanHomeBridge bridge, SpanHomeConfig config, HistoryService history) {
+      final SpanHomeBridge bridge, final SpanHomeConfig config, final HistoryService history) {
     this.bridge = bridge;
     this.config = config;
     this.history = history;
@@ -43,7 +43,7 @@ public class DashboardController {
 
   @GetMapping(path = {"/", "/index.html"}, produces = MediaType.TEXT_HTML_VALUE)
   public ResponseEntity<byte[]> page() throws IOException {
-    try (InputStream in = DashboardController.class.getResourceAsStream("/dashboard/index.html")) {
+    try (var in = DashboardController.class.getResourceAsStream("/dashboard/index.html")) {
       if (in == null) {
         return ResponseEntity.internalServerError()
             .contentType(MediaType.APPLICATION_JSON)
@@ -84,8 +84,8 @@ public class DashboardController {
   }
 
   @GetMapping(path = "/api/circuits/{circuitId}", produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<Map<String, Object>> circuit(@PathVariable String circuitId) {
-    Optional<List<String>> legs =
+  public ResponseEntity<Map<String, Object>> circuit(@PathVariable final String circuitId) {
+    final var legs =
         bridge.model().flatMap(model -> model.legsOf(circuitId));
     if (legs.isEmpty()) {
       return ResponseEntity.status(404).body(Map.of("error", "No such circuit."));

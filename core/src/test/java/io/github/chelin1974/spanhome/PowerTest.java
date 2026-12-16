@@ -16,7 +16,7 @@ class PowerTest {
   @Test
   @DisplayName("panel draw sums the circuits, leaving out commissioned solar and battery feeds")
   void panelDraw() {
-    HomieTree tree = PanelFixture.tree();
+    final HomieTree tree = PanelFixture.tree();
     // Hot tub 1450.5 W + fridge 2.1 W; the PV circuit is backfeeding and excluded anyway.
     assertEquals(1452.6, SpanReadings.panelConsumptionWatts(tree), 1e-9);
 
@@ -36,8 +36,8 @@ class PowerTest {
   @Test
   @DisplayName("a power sensor reports its source in lux and in Eve watts")
   void sensor() throws Exception {
-    HomieTree tree = PanelFixture.tree();
-    PowerSensor sensor = new PowerSensor(40, "Main Power", PANEL + "-power", () -> SpanReadings.panelConsumptionWatts(tree), null);
+    final HomieTree tree = PanelFixture.tree();
+    final var sensor = new PowerSensor(40, "Main Power", PANEL + "-power", () -> SpanReadings.panelConsumptionWatts(tree), null);
     assertEquals(1453.0, sensor.getCurrentAmbientLightLevel().get(), 1e-9);
     AccessoryListingTest.assertNoDuplicates(sensor);
   }
@@ -45,8 +45,8 @@ class PowerTest {
   @Test
   @DisplayName("a circuit's power sensor is a light sensor that follows that circuit's draw")
   void circuitPowerSensor() throws Exception {
-    HomieTree tree = PanelFixture.tree();
-    PowerSensor sensor =
+    final HomieTree tree = PanelFixture.tree();
+    final var sensor =
         new PowerSensor(41, "Hot Tub Power", HOT_TUB + "-power", () -> SpanReadings.consumptionWatts(tree, HOT_TUB), null);
     assertEquals("00000084-0000-1000-8000-0026BB765291", sensor.getServices().get(0).getType());
     assertEquals(1451.0, sensor.getCurrentAmbientLightLevel().get(), 1e-9);
@@ -58,8 +58,9 @@ class PowerTest {
   @Test
   @DisplayName("the outlet itself carries only the outlet service, so its tile is just the switch")
   void outletAlone() {
-    HomieTree tree = PanelFixture.tree();
-    CircuitOutlet outlet = new CircuitOutlet(2, HOT_TUB, "Hot Tub", PANEL, tree, true, (id, on) -> {}, null);
+    final HomieTree tree = PanelFixture.tree();
+    final var outlet = new CircuitOutlet(2, HOT_TUB, "Hot Tub", PANEL, tree, true, (id, on) -> {
+    }, null);
     assertEquals(1, outlet.getServices().size());
   }
 }

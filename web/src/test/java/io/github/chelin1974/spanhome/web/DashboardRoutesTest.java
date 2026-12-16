@@ -39,8 +39,8 @@ class DashboardRoutesTest {
 
     @Bean
     SpanHomeConfig spanHomeConfig() throws Exception {
-      java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("span-web-test");
-      java.nio.file.Path file = dir.resolve("span-home.config.json");
+      final java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("span-web-test");
+      final var file = dir.resolve("span-home.config.json");
       java.nio.file.Files.writeString(
           file,
           """
@@ -54,7 +54,7 @@ class DashboardRoutesTest {
     }
 
     @Bean
-    SpanHomeBridge spanHomeBridge(SpanHomeConfig config) {
+    SpanHomeBridge spanHomeBridge(final SpanHomeConfig config) {
       return new SpanHomeBridge(config);
     }
 
@@ -191,7 +191,7 @@ class DashboardRoutesTest {
   @Test
   @DisplayName("five wrong passcodes lock the address out, beating even a correct one")
   void relayLocksOut() throws Exception {
-    for (int attempt = 0; attempt < RelayController.MAX_FAILURES; attempt++) {
+    for (var attempt = 0; attempt < RelayController.MAX_FAILURES; attempt++) {
       mvc.perform(from(post("/api/circuits/abc/relay"), "192.168.7.35")
               .header("X-Passcode", "guess")
               .contentType(MediaType.APPLICATION_JSON)
@@ -210,7 +210,7 @@ class DashboardRoutesTest {
 
   /** Every request needs an address the local-network filter accepts. */
   private static <T extends org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder>
-      T from(T builder, String address) {
+      T from(final T builder, final String address) {
     builder.with(request -> {
       request.setRemoteAddr(address);
       return request;

@@ -45,14 +45,14 @@ public class LocalNetworkFilter extends OncePerRequestFilter {
   private static final Logger log = LoggerFactory.getLogger(LocalNetworkFilter.class);
 
   @Override
-  protected boolean shouldNotFilter(HttpServletRequest request) {
-    String path = request.getRequestURI();
+  protected boolean shouldNotFilter(final HttpServletRequest request) {
+    final var path = request.getRequestURI();
     return path.equals("/healthz") || path.startsWith("/actuator");
   }
 
   @Override
   protected void doFilterInternal(
-      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      final HttpServletRequest request, final HttpServletResponse response, final FilterChain chain)
       throws ServletException, IOException {
 
     if (isLocal(request.getRemoteAddr())) {
@@ -69,7 +69,7 @@ public class LocalNetworkFilter extends OncePerRequestFilter {
         .write("{\"error\":\"This dashboard only answers devices on the home network.\"}");
   }
 
-  private static boolean isLocal(String remoteAddress) {
+  private static boolean isLocal(final String remoteAddress) {
     if (remoteAddress == null || remoteAddress.isBlank()) {
       return false;
     }

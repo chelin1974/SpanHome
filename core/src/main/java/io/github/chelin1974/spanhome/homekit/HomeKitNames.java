@@ -17,7 +17,7 @@ public final class HomeKitNames {
 
   private HomeKitNames() {}
 
-  public static String clean(String raw, String fallback) {
+  public static String clean(final String raw, final String fallback) {
     // Curly quotes are common in names typed on a phone ("Maya’s Room"); HomeKit only takes '.
     String cleaned = raw == null ? "" : raw.replaceAll("[\u2018\u2019\u02BC]", "'");
     cleaned = cleaned.replaceAll("[^\\p{L}\\p{N} '.,\\-]", " ");
@@ -30,14 +30,14 @@ public final class HomeKitNames {
   }
 
   /** Makes {@code name} unique among {@code taken} by appending " 2", " 3", ... */
-  public static String unique(String name, Collection<String> taken) {
-    Set<String> lower = new HashSet<>();
+  public static String unique(final String name, final Collection<String> taken) {
+    final var lower = new HashSet<String>();
     taken.forEach(t -> lower.add(t.toLowerCase(Locale.ROOT)));
     if (!lower.contains(name.toLowerCase(Locale.ROOT))) {
       return name;
     }
-    for (int n = 2; ; n++) {
-      String candidate = name + " " + n;
+    for (var n = 2; ; n++) {
+      final var candidate = name + " " + n;
       if (!lower.contains(candidate.toLowerCase(Locale.ROOT))) {
         return candidate;
       }
@@ -53,16 +53,16 @@ public final class HomeKitNames {
    * leading zeros are dropped - {@code 04} becomes {@code 4}. A null string, or one with no
    * digits in it at all, falls back to {@code 1.0.0}.
    */
-  public static String firmware(String raw) {
+  public static String firmware(final String raw) {
     if (raw == null) {
       return "1.0.0";
     }
-    String[] digits = raw.replaceAll("[^0-9]+", " ").trim().split(" ");
+    final var digits = raw.replaceAll("[^0-9]+", " ").trim().split(" ");
     if (digits.length == 0 || digits[0].isEmpty()) {
       return "1.0.0";
     }
-    StringBuilder version = new StringBuilder();
-    for (int i = 0; i < 3; i++) {
+    final var version = new StringBuilder();
+    for (var i = 0; i < 3; i++) {
       if (i > 0) {
         version.append('.');
       }

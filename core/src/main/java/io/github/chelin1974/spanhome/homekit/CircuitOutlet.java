@@ -81,27 +81,27 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
   private volatile Instant lastMeterEvent = Instant.EPOCH;
 
   public CircuitOutlet(
-      int id,
-      String circuitId,
-      String displayName,
-      String panelSerial,
-      HomieTree tree,
-      boolean switchable,
-      RelayControl control,
-      ScheduledExecutorService scheduler) {
+      final int id,
+      final String circuitId,
+      final String displayName,
+      final String panelSerial,
+      final HomieTree tree,
+      final boolean switchable,
+      final RelayControl control,
+      final ScheduledExecutorService scheduler) {
     this(id, List.of(circuitId), displayName, panelSerial, tree, switchable, control, scheduler);
   }
 
   /** An outlet for several circuits that feed one load; the first leg names it. */
   public CircuitOutlet(
-      int id,
-      List<String> legs,
-      String displayName,
-      String panelSerial,
-      HomieTree tree,
-      boolean switchable,
-      RelayControl control,
-      ScheduledExecutorService scheduler) {
+      final int id,
+      final List<String> legs,
+      final String displayName,
+      final String panelSerial,
+      final HomieTree tree,
+      final boolean switchable,
+      final RelayControl control,
+      final ScheduledExecutorService scheduler) {
     if (legs.isEmpty()) {
       throw new IllegalArgumentException("an outlet needs at least one circuit");
     }
@@ -160,7 +160,7 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
   // ------------------------------------------------------------- panel events
 
   /** Called for every property change on this circuit's device. */
-  public void propertyChanged(String node, String property) {
+  public void propertyChanged(final String node, final String property) {
     if (node.equals("switch") && property.equals("relay")) {
       // The panel's report is the truth; drop any optimistic value.
       optimistic = null;
@@ -170,12 +170,12 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
     if (!node.equals("meter")) {
       return;
     }
-    boolean inUse = inUse();
+    final var inUse = inUse();
     if (inUse != lastInUse) {
       lastInUse = inUse;
       fire(onInUse);
     }
-    Instant now = Instant.now();
+    final Instant now = Instant.now();
     if (Duration.between(lastMeterEvent, now).compareTo(METER_EVENT_INTERVAL) >= 0) {
       lastMeterEvent = now;
       fire(onWatts);
@@ -189,7 +189,7 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
 
   @Override
   public CompletableFuture<Boolean> getPowerState() {
-    Boolean pending = optimistic;
+    final var pending = optimistic;
     if (pending != null && Instant.now().isBefore(optimisticUntil)) {
       return CompletableFuture.completedFuture(pending);
     }
@@ -197,7 +197,7 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
   }
 
   @Override
-  public CompletableFuture<Void> setPowerState(boolean on) throws Exception {
+  public CompletableFuture<Void> setPowerState(final boolean on) throws Exception {
     if (!switchable) {
       log.info(
           "ignored a request to turn \"{}\" {}: it is read-only. Add it to switchCircuits to allow this.",
@@ -210,16 +210,16 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
     log.info("turning \"{}\" {}", displayName, on ? "on" : "off");
     optimistic = on;
     optimisticUntil = Instant.now().plus(OPTIMISTIC_WINDOW);
-    List<String> done = new ArrayList<>();
+    final var done = new ArrayList<String>();
     try {
-      for (String leg : legs) {
+      for (final var leg : legs) {
         control.setRelay(leg, on);
         done.add(leg);
       }
     } catch (Exception e) {
       log.warn("could not switch \"{}\": {}", displayName, e.getMessage());
       // Put back the legs that did switch, so a 240 V load never runs on one leg.
-      for (String leg : done) {
+      for (final var leg : done) {
         try {
           control.setRelay(leg, !on);
         } catch (Exception again) {
@@ -249,7 +249,7 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
   }
 
   @Override
-  public void subscribePowerState(HomekitCharacteristicChangeCallback callback) {
+  public void subscribePowerState(final HomekitCharacteristicChangeCallback callback) {
     onPower.set(callback);
   }
 
@@ -259,7 +259,7 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
   }
 
   @Override
-  public void subscribeOutletInUse(HomekitCharacteristicChangeCallback callback) {
+  public void subscribeOutletInUse(final HomekitCharacteristicChangeCallback callback) {
     onInUse.set(callback);
   }
 
@@ -285,7 +285,7 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
   }
 
   private List<Service> buildServices() {
-    OutletService outlet = new OutletService(this);
+    final var outlet = new OutletService(this);
     outlet.addCharacteristic(
         EveCharacteristics.readOnly(
             EveCharacteristics.CONSUMPTION, "Consumption", 100_000, 0.1, "W",
@@ -333,7 +333,7 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
 
   @Override
   public CompletableFuture<String> getModel() {
-    String kind = isCombined() ? "SPAN combined circuit" : "SPAN circuit";
+    final String kind = isCombined() ? "SPAN combined circuit" : "SPAN circuit";
     return CompletableFuture.completedFuture(switchable ? kind : kind + " (read-only)");
   }
 
@@ -348,8 +348,8 @@ public final class CircuitOutlet implements OutletAccessory, AccessoryWithName {
         tree.value(panelSerial, "info", "firmware-version").map(HomeKitNames::firmware).orElse("1.0.0"));
   }
 
-  private static void fire(AtomicReference<HomekitCharacteristicChangeCallback> callback) {
-    HomekitCharacteristicChangeCallback current = callback.get();
+  private static void fire(final AtomicReference<HomekitCharacteristicChangeCallback> callback) {
+    final var current = callback.get();
     if (current != null) {
       current.changed();
     }

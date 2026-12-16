@@ -56,17 +56,17 @@ public final class PanelCredentials {
   private final Path file;
   private final Map<String, Panel> panels;
 
-  private PanelCredentials(Path file, Map<String, Panel> panels) {
+  private PanelCredentials(final Path file, final Map<String, Panel> panels) {
     this.file = file;
     this.panels = panels;
   }
 
-  public static PanelCredentials load(Path file) {
+  public static PanelCredentials load(final Path file) {
     if (!Files.exists(file)) {
       return new PanelCredentials(file, new LinkedHashMap<>());
     }
     try {
-      FileShape shape = MAPPER.readValue(Files.readString(file), FileShape.class);
+      final FileShape shape = MAPPER.readValue(Files.readString(file), FileShape.class);
       return new PanelCredentials(file, new LinkedHashMap<>(shape.panels));
     } catch (IOException e) {
       throw new UncheckedIOException("could not read " + file.toAbsolutePath(), e);
@@ -79,8 +79,8 @@ public final class PanelCredentials {
    * The entry for {@code serial}, ignoring case: a panel can report its serial in a different
    * case from the one printed in the SPAN app or typed into the config.
    */
-  public Optional<Panel> get(String serial) {
-    String wanted = key(serial);
+  public Optional<Panel> get(final String serial) {
+    final String wanted = key(serial);
     return panels.entrySet().stream()
         .filter(e -> key(e.getKey()).equals(wanted))
         .map(Map.Entry::getValue)
@@ -92,7 +92,7 @@ public final class PanelCredentials {
     return List.copyOf(panels.keySet());
   }
 
-  private static String key(String serial) {
+  private static String key(final String serial) {
     return serial == null ? "" : serial.trim().toLowerCase(Locale.ROOT);
   }
 
@@ -101,19 +101,19 @@ public final class PanelCredentials {
   }
 
   /** Adds or replaces one panel and writes the file atomically, owner-only. */
-  public synchronized void put(Panel panel) {
+  public synchronized void put(final Panel panel) {
     // Replace any entry for the same panel saved under a different case.
     panels.keySet().removeIf(existing -> key(existing).equals(key(panel.serial)));
     panels.put(panel.serial, panel);
-    FileShape shape = new FileShape();
+    final var shape = new FileShape();
     shape.panels.putAll(panels);
     try {
-      Path absolute = file.toAbsolutePath();
-      Path directory = absolute.getParent();
+      final var absolute = file.toAbsolutePath();
+      final var directory = absolute.getParent();
       if (directory != null) {
         Files.createDirectories(directory);
       }
-      Path temp = Files.createTempFile(directory, ".span-credentials", ".tmp");
+      final Path temp = Files.createTempFile(directory, ".span-credentials", ".tmp");
       try {
         Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rw-------"));
       } catch (UnsupportedOperationException ignored) {

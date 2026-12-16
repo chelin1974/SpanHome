@@ -19,7 +19,7 @@ class HomieTreeTest {
   @Test
   @DisplayName("finds the MID, which is a grandchild of the panel")
   void walksGrandchildren() {
-    HomieTree tree = PanelFixture.tree();
+    final HomieTree tree = PanelFixture.tree();
     assertEquals(1, tree.ofType(HomieTree.TYPE_MID).size());
     assertEquals(MID, tree.ofType(HomieTree.TYPE_MID).get(0).id());
     assertEquals(3, tree.ofType(HomieTree.TYPE_CIRCUIT).size());
@@ -28,9 +28,9 @@ class HomieTreeTest {
   @Test
   @DisplayName("discovery is complete only once every device, at every depth, is described")
   void discoveryCompleteness() {
-    HomieTree tree = new HomieTree(PANEL);
+    final var tree = new HomieTree(PANEL);
     assertFalse(tree.isDiscoveryComplete());
-    for (String[] message : PanelFixture.messages()) {
+    for (final var message : PanelFixture.messages()) {
       if (!message[0].equals("ebus/5/" + MID + "/$description")) {
         tree.accept(message[0], message[1]);
       }
@@ -45,7 +45,7 @@ class HomieTreeTest {
   @Test
   @DisplayName("reads per-circuit settable flags from the description")
   void settable() {
-    HomieTree tree = PanelFixture.tree();
+    final HomieTree tree = PanelFixture.tree();
     assertTrue(tree.device(HOT_TUB).orElseThrow().isSettable("switch", "relay"));
     assertFalse(tree.device(PanelFixture.FRIDGE).orElseThrow().isSettable("switch", "relay"));
   }
@@ -53,15 +53,15 @@ class HomieTreeTest {
   @Test
   @DisplayName("ignores /set echoes and topics outside ebus/5")
   void ignoresNoise() {
-    HomieTree tree = PanelFixture.tree();
+    final HomieTree tree = PanelFixture.tree();
     assertEquals("CLOSED", tree.value(HOT_TUB, "switch", "relay").orElseThrow());
   }
 
   @Test
   @DisplayName("notifies listeners only when a value actually changes")
   void listenerOnChange() {
-    HomieTree tree = PanelFixture.tree();
-    List<String> events = new ArrayList<>();
+    final HomieTree tree = PanelFixture.tree();
+    final var events = new ArrayList<String>();
     tree.addListener((device, node, property, value) -> events.add(node + "/" + property + "=" + value));
 
     tree.accept("ebus/5/" + HOT_TUB + "/switch/relay", "CLOSED");
@@ -73,7 +73,7 @@ class HomieTreeTest {
   @Test
   @DisplayName("a lost panel takes every child offline with it")
   void effectiveState() {
-    HomieTree tree = PanelFixture.tree();
+    final HomieTree tree = PanelFixture.tree();
     assertTrue(tree.isOnline(HOT_TUB));
     tree.accept("ebus/5/" + PANEL + "/$state", "lost");
     assertFalse(tree.isOnline(HOT_TUB));
@@ -82,7 +82,7 @@ class HomieTreeTest {
   @Test
   @DisplayName("a malformed description is ignored, not fatal")
   void malformedDescription() {
-    HomieTree tree = PanelFixture.tree();
+    final HomieTree tree = PanelFixture.tree();
     tree.accept("ebus/5/" + BESS + "/$description", "{not json");
     assertEquals(HomieTree.TYPE_BESS, tree.device(BESS).orElseThrow().type());
   }
@@ -90,7 +90,7 @@ class HomieTreeTest {
   @Test
   @DisplayName("a listener that throws does not stop the tree updating")
   void listenerFailureIsolated() {
-    HomieTree tree = PanelFixture.tree();
+    final HomieTree tree = PanelFixture.tree();
     tree.addListener((d, n, p, v) -> {
       throw new IllegalStateException("bug");
     });

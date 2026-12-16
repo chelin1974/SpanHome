@@ -59,9 +59,9 @@ class MetricsAndDashboardTest {
     scheduler = Executors.newSingleThreadScheduledExecutor();
     commands = new CopyOnWriteArrayList<>();
     connected = new AtomicBoolean(true);
-    CircuitOutlet hotTub = new CircuitOutlet(2, HOT_TUB, "Hot Tub", PANEL, tree, true,
+    final var hotTub = new CircuitOutlet(2, HOT_TUB, "Hot Tub", PANEL, tree, true,
         (id, on) -> commands.add(id + "=" + (on ? "CLOSED" : "OPEN")), scheduler);
-    CircuitOutlet fridge = new CircuitOutlet(3, FRIDGE, "Kitchen Fridge", PANEL, tree, false,
+    final var fridge = new CircuitOutlet(3, FRIDGE, "Kitchen Fridge", PANEL, tree, false,
         (id, on) -> commands.add(id + "=" + (on ? "CLOSED" : "OPEN")), scheduler);
     model = new DashboardModel(List.of(new PanelSource("Main", tree,
         Map.of(HOT_TUB, hotTub, FRIDGE, fridge), Set.of(PanelFixture.PV), connected::get)));
@@ -72,7 +72,7 @@ class MetricsAndDashboardTest {
     scheduler.shutdownNow();
   }
 
-  private static Point point(List<Point> points, String name, String circuitId) {
+  private static Point point(final List<Point> points, final String name, final String circuitId) {
     return points.stream()
         .filter(p -> p.name().equals(name) && (circuitId == null || circuitId.equals(p.attributes().get("circuit.id"))))
         .findFirst().orElseThrow(() -> new AssertionError("no " + name + " for " + circuitId));
@@ -83,9 +83,9 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("collects circuit, panel, house, battery and grid readings with OTel attributes")
   void collects() {
-    List<Point> points = OtlpMetrics.collect(model);
+    final var points = OtlpMetrics.collect(model);
 
-    Point power = point(points, "span.circuit.power", HOT_TUB);
+    final Point power = point(points, "span.circuit.power", HOT_TUB);
     assertEquals(1450.5, power.value(), 1e-9);
     assertEquals("W", power.unit());
     assertEquals("Main", power.attributes().get("panel"));
@@ -93,7 +93,7 @@ class MetricsAndDashboardTest {
     assertEquals("17,19", power.attributes().get("circuit.spaces"));
 
     assertEquals(1.0, point(points, "span.circuit.relay", HOT_TUB).value(), 1e-9);
-    Point energy = point(points, "span.circuit.energy", HOT_TUB);
+    final Point energy = point(points, "span.circuit.energy", HOT_TUB);
     assertTrue(energy.cumulative());
     assertEquals("J", energy.unit());
     assertEquals(123456.0 * 3600, energy.value(), 1e-6, "Wh from the panel, sent as joules");
@@ -115,19 +115,19 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("the request is valid OTLP JSON: one metric per name, gauges and a cumulative sum")
   void requestShape() throws Exception {
-    JsonNode json = MAPPER.valueToTree(OtlpMetrics.request(OtlpMetrics.collect(model), 2_000_000_000L, 1_000_000_000L,
+    final JsonNode json = MAPPER.valueToTree(OtlpMetrics.request(OtlpMetrics.collect(model), 2_000_000_000L, 1_000_000_000L,
         Map.of("service.name", "span-home"), "1.0.0"));
-    JsonNode rm = json.path("resourceMetrics").get(0);
+    final var rm = json.path("resourceMetrics").get(0);
     assertEquals("service.name", rm.path("resource").path("attributes").get(0).path("key").asString());
-    JsonNode metrics = rm.path("scopeMetrics").get(0).path("metrics");
+    final var metrics = rm.path("scopeMetrics").get(0).path("metrics");
 
     JsonNode power = null, energy = null;
-    for (JsonNode m : metrics) {
+    for (final var m : metrics) {
       if (m.path("name").asString().equals("span.circuit.power")) power = m;
       if (m.path("name").asString().equals("span.circuit.energy")) energy = m;
     }
     assertEquals(3, power.path("gauge").path("dataPoints").size(), "one point per circuit");
-    JsonNode dp = power.path("gauge").path("dataPoints").get(0);
+    final var dp = power.path("gauge").path("dataPoints").get(0);
     assertTrue(dp.path("timeUnixNano").isString(), "64-bit times go out as strings");
     assertEquals("2000000000", dp.path("timeUnixNano").asString());
     assertTrue(dp.path("asDouble").isNumber());
@@ -139,10 +139,10 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("the exporter posts application/json to the endpoint and reports success or failure")
   void exporterPosts() throws Exception {
-    List<String> bodies = new CopyOnWriteArrayList<>();
-    List<String> types = new CopyOnWriteArrayList<>();
-    HttpServer receiver = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    AtomicBoolean accept = new AtomicBoolean(true);
+    final var bodies = new CopyOnWriteArrayList<String>();
+    final var types = new CopyOnWriteArrayList<String>();
+    final HttpServer receiver = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    final var accept = new AtomicBoolean(true);
     receiver.createContext("/api/v1/otlp/v1/metrics", exchange -> {
       bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
       types.add(exchange.getRequestHeaders().getFirst("Content-Type"));
@@ -151,8 +151,8 @@ class MetricsAndDashboardTest {
     });
     receiver.start();
     try {
-      URI endpoint = URI.create("http://127.0.0.1:" + receiver.getAddress().getPort() + "/api/v1/otlp/v1/metrics");
-      OtlpExporter exporter = new OtlpExporter(endpoint, model, Duration.ofSeconds(15), "1.0.0");
+      final URI endpoint = URI.create("http://127.0.0.1:" + receiver.getAddress().getPort() + "/api/v1/otlp/v1/metrics");
+      final var exporter = new OtlpExporter(endpoint, model, Duration.ofSeconds(15), "1.0.0");
       assertTrue(exporter.push());
       assertEquals("application/json", types.get(0));
       assertTrue(MAPPER.readTree(bodies.get(0)).has("resourceMetrics"));
@@ -168,26 +168,26 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("an unreachable endpoint fails quietly")
   void exporterUnreachable() {
-    OtlpExporter exporter = new OtlpExporter(URI.create("http://127.0.0.1:1/v1/metrics"), model, Duration.ofSeconds(15), "1.0.0");
+    final var exporter = new OtlpExporter(URI.create("http://127.0.0.1:1/v1/metrics"), model, Duration.ofSeconds(15), "1.0.0");
     assertFalse(exporter.push());
     exporter.close();
   }
 
   // ------------------------------------------------------------- dashboard
 
-  private DashboardServer server(String passcode) throws Exception {
-    DashboardServer server = new DashboardServer(0, model, null, passcode);
+  private DashboardServer server(final String passcode) throws Exception {
+    final var server = new DashboardServer(0, model, null, passcode);
     server.start();
     return server;
   }
 
-  private static HttpResponse<String> get(DashboardServer s, String path) throws Exception {
+  private static HttpResponse<String> get(final DashboardServer s, final String path) throws Exception {
     return HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + s.port() + path)).build(),
         HttpResponse.BodyHandlers.ofString());
   }
 
-  private static HttpResponse<String> relay(DashboardServer s, String id, String passcode, String body) throws Exception {
-    HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + s.port() + "/api/circuits/" + id + "/relay"))
+  private static HttpResponse<String> relay(final DashboardServer s, final String id, final String passcode, final String body) throws Exception {
+    final var b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + s.port() + "/api/circuits/" + id + "/relay"))
         .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body));
     if (passcode != null) {
       b.header("X-Passcode", passcode);
@@ -201,8 +201,9 @@ class MetricsAndDashboardTest {
     assertEquals(java.util.Optional.of(List.of(HOT_TUB)), model.legsOf(HOT_TUB));
     assertEquals(java.util.Optional.of(List.of(PanelFixture.PV)), model.legsOf(PanelFixture.PV));
     assertTrue(model.legsOf("x\"}) or vector(1)").isEmpty());
-    CircuitOutlet garage = new CircuitOutlet(9, List.of(HOT_TUB, FRIDGE), "Garage", PANEL, tree, true, (id, on) -> {}, scheduler);
-    DashboardModel combined = new DashboardModel(List.of(new PanelSource("Main", tree,
+    final var garage = new CircuitOutlet(9, List.of(HOT_TUB, FRIDGE), "Garage", PANEL, tree, true, (id, on) -> {
+    }, scheduler);
+    final var combined = new DashboardModel(List.of(new PanelSource("Main", tree,
         Map.of(HOT_TUB, garage, FRIDGE, garage), Set.of(), connected::get)));
     assertEquals(java.util.Optional.of(List.of(HOT_TUB, FRIDGE)), combined.legsOf(FRIDGE));
   }
@@ -210,20 +211,20 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("a combined circuit is one dashboard entry with both legs' spaces and summed watts")
   void combinedEntry() throws Exception {
-    CircuitOutlet garage = new CircuitOutlet(9, List.of(HOT_TUB, FRIDGE), "Garage", PANEL, tree, true,
+    final var garage = new CircuitOutlet(9, List.of(HOT_TUB, FRIDGE), "Garage", PANEL, tree, true,
         (id, on) -> commands.add(id + "=" + (on ? "CLOSED" : "OPEN")), scheduler);
-    DashboardModel combined = new DashboardModel(List.of(new PanelSource("Main", tree,
+    final var combined = new DashboardModel(List.of(new PanelSource("Main", tree,
         Map.of(HOT_TUB, garage, FRIDGE, garage), Set.of(), connected::get)));
     @SuppressWarnings("unchecked")
-    Map<String, Object> panel = (Map<String, Object>) ((List<Object>) combined.state(true).get("panels")).get(0);
-    List<Map<String, Object>> entries = new java.util.ArrayList<>();
-    for (Object o : (List<Object>) panel.get("circuits")) {
+    final var panel = (Map<String, Object>) ((List<Object>) combined.state(true).get("panels")).get(0);
+    final var entries = new java.util.ArrayList<Map<String, Object>>();
+    for (final var o : (List<Object>) panel.get("circuits")) {
       @SuppressWarnings("unchecked")
-      Map<String, Object> c = (Map<String, Object>) o;
+      final var c = (Map<String, Object>) o;
       if (c.get("id").equals(HOT_TUB) || c.get("id").equals(FRIDGE)) entries.add(c);
     }
     assertEquals(1, entries.size());
-    Map<String, Object> c = entries.get(0);
+    final var c = entries.get(0);
     assertEquals("Garage", c.get("name"));
     assertEquals(List.of(HOT_TUB, FRIDGE), c.get("legs"));
     assertEquals(Math.round(garage.watts() * 10) / 10.0, (Double) c.get("watts"), 1e-9);
@@ -234,14 +235,14 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("state carries each circuit's room from the config, null when it has none")
   void rooms() {
-    DashboardModel withRooms = new DashboardModel(model.panels(),
+    final var withRooms = new DashboardModel(model.panels(),
         (panel, name, id) -> id.equals(HOT_TUB) ? "Backyard" : null);
     @SuppressWarnings("unchecked")
-    Map<String, Object> panel = (Map<String, Object>) ((List<Object>) withRooms.state(false).get("panels")).get(0);
-    int seen = 0;
-    for (Object o : (List<Object>) panel.get("circuits")) {
+    final var panel = (Map<String, Object>) ((List<Object>) withRooms.state(false).get("panels")).get(0);
+    var seen = 0;
+    for (final var o : (List<Object>) panel.get("circuits")) {
       @SuppressWarnings("unchecked")
-      Map<String, Object> c = (Map<String, Object>) o;
+      final var c = (Map<String, Object>) o;
       assertTrue(c.containsKey("room"));
       assertEquals(c.get("id").equals(HOT_TUB) ? "Backyard" : null, c.get("room"));
       seen++;
@@ -252,17 +253,17 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("state lists every circuit with watts, relay, lock and hidden flags, plus totals and battery")
   void state() throws Exception {
-    try (DashboardServer s = server("1234")) {
-      JsonNode state = MAPPER.readTree(get(s, "/api/state").body());
+    try (var s = server("1234")) {
+      final var state = MAPPER.readTree(get(s, "/api/state").body());
       assertTrue(state.path("switching").asBoolean());
       assertEquals(1452.6, state.path("houseWatts").asDouble(), 1e-9);
-      JsonNode panel = state.path("panels").get(0);
+      final var panel = state.path("panels").get(0);
       assertEquals("Main", panel.path("label").asString());
       assertEquals(88, panel.path("battery").path("percent").asInt());
       assertEquals("charging", panel.path("battery").path("flow").asString());
 
       JsonNode hotTub = null, pv = null, fridge = null;
-      for (JsonNode c : panel.path("circuits")) {
+      for (final var c : panel.path("circuits")) {
         if (c.path("id").asString().equals(HOT_TUB)) hotTub = c;
         if (c.path("id").asString().equals(PanelFixture.PV)) pv = c;
         if (c.path("id").asString().equals(FRIDGE)) fridge = c;
@@ -278,8 +279,8 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("the page itself is served")
   void page() throws Exception {
-    try (DashboardServer s = server(null)) {
-      HttpResponse<String> page = get(s, "/");
+    try (var s = server(null)) {
+      final var page = get(s, "/");
       assertEquals(200, page.statusCode());
       assertTrue(page.body().contains("<title>Breaker Board</title>"));
     }
@@ -288,7 +289,7 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("the right passcode switches the circuit through its HomeKit outlet")
   void switches() throws Exception {
-    try (DashboardServer s = server("1234")) {
+    try (var s = server("1234")) {
       assertEquals(200, relay(s, HOT_TUB, "1234", "{\"on\":false}").statusCode());
       assertEquals(List.of(HOT_TUB + "=OPEN"), commands);
     }
@@ -297,8 +298,8 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("a wrong passcode is refused, and five lock that address out")
   void lockout() throws Exception {
-    try (DashboardServer s = server("1234")) {
-      for (int i = 0; i < 5; i++) {
+    try (var s = server("1234")) {
+      for (var i = 0; i < 5; i++) {
         assertEquals(401, relay(s, HOT_TUB, "0000", "{\"on\":false}").statusCode());
       }
       assertEquals(429, relay(s, HOT_TUB, "1234", "{\"on\":false}").statusCode(), "locked out even with the right code");
@@ -309,7 +310,7 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("without a passcode configured, the dashboard is view-only")
   void viewOnly() throws Exception {
-    try (DashboardServer s = server(null)) {
+    try (var s = server(null)) {
       assertFalse(MAPPER.readTree(get(s, "/api/state").body()).path("switching").asBoolean());
       assertEquals(403, relay(s, HOT_TUB, "anything", "{\"on\":false}").statusCode());
       assertTrue(commands.isEmpty());
@@ -319,7 +320,7 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("read-only, unknown and malformed requests are refused without switching")
   void refusals() throws Exception {
-    try (DashboardServer s = server("1234")) {
+    try (var s = server("1234")) {
       assertEquals(409, relay(s, FRIDGE, "1234", "{\"on\":false}").statusCode());
       assertEquals(404, relay(s, "nope", "1234", "{\"on\":false}").statusCode());
       assertEquals(400, relay(s, HOT_TUB, "1234", "{\"on\":\"off\"}").statusCode());
@@ -330,8 +331,8 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("history says plainly when no Prometheus is configured")
   void noHistory() throws Exception {
-    try (DashboardServer s = server(null)) {
-      JsonNode h = MAPPER.readTree(get(s, "/api/history").body());
+    try (var s = server(null)) {
+      final var h = MAPPER.readTree(get(s, "/api/history").body());
       assertFalse(h.path("available").asBoolean());
       assertTrue(h.path("reason").asString().contains("Prometheus"));
     }
@@ -340,16 +341,16 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("only home-network addresses are allowed")
   void localOnly() throws Exception {
-    for (String ok : new String[] {"127.0.0.1", "192.168.7.20", "10.0.0.5", "172.20.1.1", "169.254.1.1", "::1", "fe80::1", "fd12::1"}) {
+    for (final var ok : new String[] {"127.0.0.1", "192.168.7.20", "10.0.0.5", "172.20.1.1", "169.254.1.1", "::1", "fe80::1", "fd12::1"}) {
       assertTrue(isLocal(ok), ok);
     }
-    for (String no : new String[] {"8.8.8.8", "100.64.0.1", "2001:4860::8888"}) {
+    for (final var no : new String[] {"8.8.8.8", "100.64.0.1", "2001:4860::8888"}) {
       assertFalse(isLocal(no), no);
     }
   }
 
-  private static boolean isLocal(String address) throws Exception {
-    var m = DashboardServer.class.getDeclaredMethod("isLocal", InetAddress.class);
+  private static boolean isLocal(final String address) throws Exception {
+    final var m = DashboardServer.class.getDeclaredMethod("isLocal", InetAddress.class);
     m.setAccessible(true);
     return (boolean) m.invoke(null, InetAddress.getByName(address));
   }
@@ -359,20 +360,20 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("a query_range matrix becomes fixed-length series keyed by circuit, panel and house")
   void parsesHistory() throws Exception {
-    long start = 1_800_000_000L, end = start + 96 * 900L;
-    String body = "{\"status\":\"success\",\"data\":{\"resultType\":\"matrix\",\"result\":["
+    final long start = 1_800_000_000L, end = start + 96 * 900L;
+    final var body = "{\"status\":\"success\",\"data\":{\"resultType\":\"matrix\",\"result\":["
         + "{\"metric\":{\"circuit_id\":\"" + HOT_TUB + "\",\"job\":\"span-home\"},\"values\":[[" + start + ",\"1200.04\"],[" + end + ",\"10\"]]},"
         + "{\"metric\":{\"panel_serial\":\"" + PANEL + "\"},\"values\":[[" + (start + 900) + ",\"1500\"]]},"
         + "{\"metric\":{},\"values\":[[" + (start + 1800) + ",\"NaN\"],[" + (start + 2700) + ",\"2000\"]]}]}}";
-    var m = Class.forName("io.github.chelin1974.spanhome.web.PrometheusHistory")
+    final var m = Class.forName("io.github.chelin1974.spanhome.web.PrometheusHistory")
         .getDeclaredMethod("parse", JsonNode.class, long.class, long.class);
     m.setAccessible(true);
     @SuppressWarnings("unchecked")
-    Map<String, Object> parsed = (Map<String, Object>) m.invoke(null, MAPPER.readTree(body), start, end);
+    final var parsed = (Map<String, Object>) m.invoke(null, MAPPER.readTree(body), start, end);
     @SuppressWarnings("unchecked")
-    Map<String, List<Double>> series = (Map<String, List<Double>>) parsed.get("series");
+    final var series = (Map<String, List<Double>>) parsed.get("series");
 
-    List<Double> tub = series.get(HOT_TUB);
+    final List<Double> tub = series.get(HOT_TUB);
     assertEquals(97, tub.size());
     assertEquals(1200.0, tub.get(0), 1e-9);
     assertEquals(10.0, tub.get(96), 1e-9);
@@ -385,10 +386,10 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("a failed Prometheus query is an error, not empty graphs")
   void historyError() throws Exception {
-    var m = Class.forName("io.github.chelin1974.spanhome.web.PrometheusHistory")
+    final var m = Class.forName("io.github.chelin1974.spanhome.web.PrometheusHistory")
         .getDeclaredMethod("parse", JsonNode.class, long.class, long.class);
     m.setAccessible(true);
-    var error = assertThrows(java.lang.reflect.InvocationTargetException.class,
+    final var error = assertThrows(java.lang.reflect.InvocationTargetException.class,
         () -> m.invoke(null, MAPPER.readTree("{\"status\":\"error\",\"error\":\"bad query\"}"), 0L, 0L));
     assertTrue(error.getCause().getMessage().contains("bad query"));
   }
@@ -398,9 +399,9 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("prometheusUrl turns on export to its OTLP receiver; otlpEndpoint overrides it")
   void configUrls() throws Exception {
-    Path dir = Files.createTempDirectory("span");
+    final Path dir = Files.createTempDirectory("span");
     Files.writeString(dir.resolve("c.json"), "{\"panels\":[{\"serial\":\"a\"}],\"prometheusUrl\":\"http://localhost:9090/\"}");
-    SpanHomeConfig config = SpanHomeConfig.load(dir.resolve("c.json"));
+    final var config = SpanHomeConfig.load(dir.resolve("c.json"));
     assertEquals("http://localhost:9090/api/v1/otlp/v1/metrics", config.otlpUri().orElseThrow().toString());
     assertEquals(8089, (int) config.dashboardPort);
 

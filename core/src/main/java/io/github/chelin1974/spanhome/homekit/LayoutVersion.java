@@ -43,14 +43,14 @@ public final class LayoutVersion {
   private LayoutVersion() {}
 
   /** The configuration number to advertise for {@code accessories}, persisted in {@code file}. */
-  public static int resolve(Path file, List<HomekitAccessory> accessories) {
-    String fingerprint = fingerprint(accessories);
-    State state = read(file);
+  public static int resolve(final Path file, final List<HomekitAccessory> accessories) {
+    final String fingerprint = fingerprint(accessories);
+    final State state = read(file);
     if (fingerprint.equals(state.fingerprint)) {
       log.info("HomeKit configuration {} (accessory layout unchanged)", state.configurationIndex);
       return state.configurationIndex;
     }
-    boolean first = state.fingerprint == null;
+    final var first = state.fingerprint == null;
     // A bridge paired before this file existed was advertised as 1, so start at 2: that makes
     // iOS reload it once, and is harmless for a new bridge.
     state.configurationIndex = first ? 2 : (state.configurationIndex >= MAX ? 1 : state.configurationIndex + 1);
@@ -59,7 +59,7 @@ public final class LayoutVersion {
     // that fails half way would otherwise leave a truncated file. read() already recovers
     // from that by starting the count again, which costs one needless accessory reload in
     // iOS, so this is tidiness rather than a fix for data loss.
-    Path parent = file.toAbsolutePath().getParent();
+    final var parent = file.toAbsolutePath().getParent();
     Path temporary = null;
     try {
       temporary = Files.createTempFile(parent, ".span-home.layout", ".tmp");
@@ -87,15 +87,15 @@ public final class LayoutVersion {
   }
 
   /** Accessory IDs, names, service types and characteristic kinds, in a stable order. */
-  static String fingerprint(List<HomekitAccessory> accessories) {
-    StringBuilder layout = new StringBuilder();
+  static String fingerprint(final List<HomekitAccessory> accessories) {
+    final var layout = new StringBuilder();
     accessories.stream()
         .sorted(Comparator.comparingInt(HomekitAccessory::getId))
         .forEach(accessory -> {
           layout.append(accessory.getId()).append(':').append(accessory.getName().join()).append('{');
-          for (Service service : accessory.getServices()) {
+          for (final var service : accessory.getServices()) {
             appendService(layout, service);
-            for (Service linked : service.getLinkedServices()) {
+            for (final var linked : service.getLinkedServices()) {
               layout.append('>');
               appendService(layout, linked);
             }
@@ -103,22 +103,22 @@ public final class LayoutVersion {
           layout.append('}');
         });
     try {
-      byte[] hash = MessageDigest.getInstance("SHA-256").digest(layout.toString().getBytes(StandardCharsets.UTF_8));
+      final var hash = MessageDigest.getInstance("SHA-256").digest(layout.toString().getBytes(StandardCharsets.UTF_8));
       return HexFormat.of().formatHex(hash);
     } catch (Exception e) {
       return Integer.toHexString(layout.toString().hashCode());
     }
   }
 
-  private static void appendService(StringBuilder layout, Service service) {
+  private static void appendService(final StringBuilder layout, final Service service) {
     layout.append(service.getType()).append('[');
-    for (Characteristic characteristic : service.getCharacteristics()) {
+    for (final var characteristic : service.getCharacteristics()) {
       layout.append(characteristic.getClass().getName()).append(',');
     }
     layout.append(']');
   }
 
-  private static State read(Path file) {
+  private static State read(final Path file) {
     if (!Files.exists(file)) {
       return new State();
     }

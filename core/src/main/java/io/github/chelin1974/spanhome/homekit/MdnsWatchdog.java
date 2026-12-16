@@ -90,11 +90,11 @@ public final class MdnsWatchdog {
   private volatile ScheduledFuture<?> scheduled;
 
   /** Watches the interface the bridge advertises on. */
-  public MdnsWatchdog(InetAddress address, Consumer<String> onDead) {
+  public MdnsWatchdog(final InetAddress address, final Consumer<String> onDead) {
     this(multicastProbe(address), onDead, PROBE_FAILURES_BEFORE_DEAD);
   }
 
-  MdnsWatchdog(Probe probe, Consumer<String> onDead, int failuresBeforeDead) {
+  MdnsWatchdog(final Probe probe, final Consumer<String> onDead, final int failuresBeforeDead) {
     this.probe = probe;
     this.onDead = onDead == null ? reason -> {} : onDead;
     this.failuresBeforeDead = Math.max(1, failuresBeforeDead);
@@ -108,14 +108,14 @@ public final class MdnsWatchdog {
    * delegate can only be installed on an instance you hold. Pass the result to
    * {@code new HomekitServer(jmdns, port)}, which advertises through it.
    */
-  public JmDNS createJmDns(InetAddress address) throws IOException {
-    JmDNS jmdns = JmDNS.create(address);
+  public JmDNS createJmDns(final InetAddress address) throws IOException {
+    final JmDNS jmdns = JmDNS.create(address);
     attachTo(jmdns);
     return jmdns;
   }
 
   /** Registers for JmDNS's "I have given up" callback. */
-  public void attachTo(JmDNS jmdns) {
+  public void attachTo(final JmDNS jmdns) {
     jmdns.setDelegate(
         (dns, services) ->
             markDead(
@@ -125,15 +125,15 @@ public final class MdnsWatchdog {
   }
 
   /** Starts the periodic multicast probe. */
-  public void schedule(ScheduledExecutorService scheduler, Duration interval) {
-    long millis = Math.max(1_000, interval.toMillis());
+  public void schedule(final ScheduledExecutorService scheduler, final Duration interval) {
+    final var millis = Math.max(1_000, interval.toMillis());
     scheduled =
         scheduler.scheduleWithFixedDelay(
             this::runProbe, millis, millis, TimeUnit.MILLISECONDS);
   }
 
   public void stop() {
-    ScheduledFuture<?> task = scheduled;
+    final ScheduledFuture<?> task = scheduled;
     if (task != null) {
       task.cancel(false);
     }
@@ -158,13 +158,13 @@ public final class MdnsWatchdog {
 
     try {
       probe.send();
-      int failures = consecutiveProbeFailures.getAndSet(0);
+      final var failures = consecutiveProbeFailures.getAndSet(0);
       if (failures > 0) {
         log.info("mDNS multicast is working again after {} failed probe(s)", failures);
       }
     } catch (IOException | RuntimeException e) {
-      int failures = consecutiveProbeFailures.incrementAndGet();
-      String reason = describe(e);
+      final var failures = consecutiveProbeFailures.incrementAndGet();
+      final String reason = describe(e);
 
       if (failures >= failuresBeforeDead) {
         markDead(
@@ -187,7 +187,7 @@ public final class MdnsWatchdog {
   }
 
   /** First caller wins; the reason is logged once and the listener runs once. */
-  private void markDead(String reason) {
+  private void markDead(final String reason) {
     if (!deadReason.compareAndSet(null, reason)) {
       return;
     }
@@ -213,31 +213,31 @@ public final class MdnsWatchdog {
    * the multicast group, which is precisely what fails when JmDNS starts throwing
    * NoRouteToHostException.
    */
-  static Probe multicastProbe(InetAddress address) {
-    byte[] query = ptrQuery(HAP_SERVICE_TYPE);
+  static Probe multicastProbe(final InetAddress address) {
+    final byte[] query = ptrQuery(HAP_SERVICE_TYPE);
 
     return () -> {
-      InetAddress group = InetAddress.getByName(MDNS_GROUP);
+      final InetAddress group = InetAddress.getByName(MDNS_GROUP);
       // Bound to the same address JmDNS uses, so the kernel's route lookup for the group
       // is the same one JmDNS gets - otherwise the probe could pass while JmDNS fails.
-      try (DatagramSocket socket = new DatagramSocket(new InetSocketAddress(address, 0))) {
+      try (var socket = new DatagramSocket(new InetSocketAddress(address, 0))) {
         socket.send(new DatagramPacket(query, query.length, group, MDNS_PORT));
       }
     };
   }
 
   /** A DNS query packet: one question, PTR, asking for a unicast reply. */
-  static byte[] ptrQuery(String name) {
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
+  static byte[] ptrQuery(final String name) {
+    final var out = new ByteArrayOutputStream();
 
     // Header: id 0, no flags, one question, no answer/authority/additional records.
     out.write(new byte[] {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0}, 0, 12);
 
-    for (String label : name.split("\\.")) {
+    for (final var label : name.split("\\.")) {
       if (label.isEmpty()) {
         continue;
       }
-      byte[] bytes = label.getBytes(StandardCharsets.US_ASCII);
+      final var bytes = label.getBytes(StandardCharsets.US_ASCII);
       out.write(bytes.length);
       out.write(bytes, 0, bytes.length);
     }
@@ -255,7 +255,7 @@ public final class MdnsWatchdog {
     return out.toByteArray();
   }
 
-  private static String safeHostName(JmDNS dns) {
+  private static String safeHostName(final JmDNS dns) {
     try {
       return dns == null ? "this host" : dns.getHostName();
     } catch (RuntimeException e) {
@@ -267,8 +267,8 @@ public final class MdnsWatchdog {
    * A usable description of a failure. Several of the exceptions thrown here carry a null
    * message, and "cannot send mDNS multicast: null" tells nobody anything.
    */
-  private static String describe(Throwable error) {
-    for (Throwable current = error; current != null; current = current.getCause()) {
+  private static String describe(final Throwable error) {
+    for (var current = error; current != null; current = current.getCause()) {
       if (current.getMessage() != null && !current.getMessage().isBlank()) {
         return error.getClass().getSimpleName() + ": " + current.getMessage();
       }

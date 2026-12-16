@@ -32,8 +32,8 @@ public final class Main {
 
   private Main() {}
 
-  public static void main(String[] args) {
-    Map<String, String> options = parseArgs(args);
+  public static void main(final String[] args) {
+    final var options = parseArgs(args);
     if (options.containsKey("help") || options.containsKey("h")) {
       System.out.println(
           """
@@ -50,9 +50,9 @@ public final class Main {
       return;
     }
 
-    Path configPath = Path.of(options.getOrDefault("config", "span-home.config.json"));
+    final Path configPath = Path.of(options.getOrDefault("config", "span-home.config.json"));
     try {
-      SpanHomeConfig config = SpanHomeConfig.load(configPath);
+      final var config = SpanHomeConfig.load(configPath);
       if (options.containsKey("register")) {
         System.exit(register(config, options));
       }
@@ -60,7 +60,7 @@ public final class Main {
         System.exit(list(config));
       }
 
-      SpanHomeBridge bridge = new SpanHomeBridge(config);
+      final var bridge = new SpanHomeBridge(config);
       Runtime.getRuntime().addShutdownHook(new Thread(bridge::close, "span-home-shutdown"));
 
       // If the mDNS responder dies the bridge is invisible to Apple Home, and JmDNS does
@@ -89,30 +89,30 @@ public final class Main {
 
   // ---------------------------------------------------------------- register
 
-  static int register(SpanHomeConfig config, Map<String, String> options) {
-    String only = options.get("panel");
-    String passphrase = options.get("passphrase");
+  static int register(final SpanHomeConfig config, final Map<String, String> options) {
+    final var only = options.get("panel");
+    var passphrase = options.get("passphrase");
     if ("true".equals(passphrase)) {
-      Console console = System.console();
+      final Console console = System.console();
       if (console == null) {
         System.err.println("No console to prompt on; pass the passphrase as --passphrase <value>.");
         return 1;
       }
-      char[] typed = console.readPassword("SPAN panel passphrase (from the SPAN Home app): ");
+      final var typed = console.readPassword("SPAN panel passphrase (from the SPAN Home app): ");
       passphrase = typed == null ? null : new String(typed);
     }
 
-    PanelCredentials credentials = PanelCredentials.load(config.credentialsFile());
-    SpanRegistration registration = new SpanRegistration();
-    int failures = 0;
-    for (PanelEntry entry : config.panels) {
+    final var credentials = PanelCredentials.load(config.credentialsFile());
+    final var registration = new SpanRegistration();
+    var failures = 0;
+    for (final var entry : config.panels) {
       if (only != null && !only.equalsIgnoreCase(entry.serial.trim())) {
         continue;
       }
       System.err.println();
       System.err.println("Registering with panel " + entry.label() + " (" + entry.host() + ")...");
       try {
-        PanelCredentials.Panel panel = registration.register(entry.host(), passphrase, Duration.ofMinutes(15));
+        final var panel = registration.register(entry.host(), passphrase, Duration.ofMinutes(15));
         if (!panel.serial.equalsIgnoreCase(entry.serial.trim())) {
           System.err.println("  That address answered as panel " + panel.serial + ", not " + entry.serial
               + ". Check the host in the config.");
@@ -133,13 +133,13 @@ public final class Main {
 
   // -------------------------------------------------------------------- list
 
-  static int list(SpanHomeConfig config) throws Exception {
-    List<SpanPanelConnection> connections = SpanHomeBridge.connectAll(config);
+  static int list(final SpanHomeConfig config) throws Exception {
+    final var connections = SpanHomeBridge.connectAll(config);
     try {
-      for (int i = 0; i < connections.size(); i++) {
-        HomieTree tree = connections.get(i).tree();
-        PanelEntry entry = config.panels.get(i);
-        String label = entry.label();
+      for (var i = 0; i < connections.size(); i++) {
+        final var tree = connections.get(i).tree();
+        final var entry = config.panels.get(i);
+        final var label = entry.label();
         System.out.println();
         System.out.printf("Panel %s (%s) %s, firmware %s, %.0f V%n",
             label,
@@ -148,8 +148,8 @@ public final class Main {
             tree.value(tree.rootId(), "info", "firmware-version").orElse("?"),
             SpanReadings.panelVoltage(tree));
         System.out.printf("  %-7s %-28s %8s %7s  %s%n", "Spaces", "Circuit", "Watts", "Relay", "In Home as");
-        for (Device circuit : SpanReadings.circuits(tree)) {
-          String name = SpanReadings.name(tree, circuit);
+        for (final var circuit : SpanReadings.circuits(tree)) {
+          final var name = SpanReadings.name(tree, circuit);
           String mode;
           if (config.isHidden(label, name, circuit.id())) {
             mode = "hidden";
@@ -187,18 +187,18 @@ public final class Main {
     return 0;
   }
 
-  private static String truncate(String value, int max) {
+  private static String truncate(final String value, final int max) {
     return value.length() <= max ? value : value.substring(0, max - 1) + "…";
   }
 
   /** Parses {@code --key value} and {@code --flag} into a map. */
-  static Map<String, String> parseArgs(String[] args) {
-    Map<String, String> options = new LinkedHashMap<>();
-    for (int i = 0; i < args.length; i++) {
+  static Map<String, String> parseArgs(final String[] args) {
+    final var options = new LinkedHashMap<String, String>();
+    for (var i = 0; i < args.length; i++) {
       if (!args[i].startsWith("--")) {
         continue;
       }
-      String key = args[i].substring(2);
+      final var key = args[i].substring(2);
       if (i + 1 < args.length && !args[i + 1].startsWith("--")) {
         options.put(key, args[++i]);
       } else {

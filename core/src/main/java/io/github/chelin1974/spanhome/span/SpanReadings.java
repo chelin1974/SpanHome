@@ -36,7 +36,7 @@ public final class SpanReadings {
     CLOSED,
     UNKNOWN;
 
-    static Relay parse(String value) {
+    static Relay parse(final String value) {
       return switch (value == null ? "" : value.trim()) {
         case "OPEN" -> OPEN;
         case "CLOSED" -> CLOSED;
@@ -63,14 +63,14 @@ public final class SpanReadings {
   // ----------------------------------------------------------------- circuits
 
   /** Circuits in panel order (by first breaker space), so the Home app lists them sensibly. */
-  public static List<Device> circuits(HomieTree tree) {
+  public static List<Device> circuits(final HomieTree tree) {
     return tree.ofType(HomieTree.TYPE_CIRCUIT).stream()
         .sorted(Comparator.comparingInt((Device d) -> firstSpace(tree, d.id())).thenComparing(d -> name(tree, d)))
         .toList();
   }
 
   /** The user-assigned circuit name, falling back to the description name, then the ID. */
-  public static String name(HomieTree tree, Device device) {
+  public static String name(final HomieTree tree, final Device device) {
     return tree.value(device.id(), "info", "name")
         .map(String::trim)
         .filter(n -> !n.isEmpty())
@@ -78,12 +78,12 @@ public final class SpanReadings {
         .orElse(device.id());
   }
 
-  public static String spaces(HomieTree tree, String circuitId) {
+  public static String spaces(final HomieTree tree, final String circuitId) {
     return tree.value(circuitId, "info", "spaces").orElse("");
   }
 
-  static int firstSpace(HomieTree tree, String circuitId) {
-    String spaces = spaces(tree, circuitId);
+  static int firstSpace(final HomieTree tree, final String circuitId) {
+    final String spaces = spaces(tree, circuitId);
     try {
       return Integer.parseInt(spaces.split(",")[0].trim());
     } catch (RuntimeException e) {
@@ -91,7 +91,7 @@ public final class SpanReadings {
     }
   }
 
-  public static Relay relay(HomieTree tree, String circuitId) {
+  public static Relay relay(final HomieTree tree, final String circuitId) {
     return Relay.parse(tree.value(circuitId, "switch", "relay").orElse(null));
   }
 
@@ -102,23 +102,23 @@ public final class SpanReadings {
    * in the description. SPAN gates them together, and the commissioned PV and backup circuits
    * report neither from r202639.
    */
-  public static boolean relayControllable(HomieTree tree, Device circuit) {
-    boolean controllable =
+  public static boolean relayControllable(final HomieTree tree, final Device circuit) {
+    final var controllable =
         tree.value(circuit.id(), "switch", "relay-controllable").map(v -> v.trim().equals("true")).orElse(false);
     return controllable && circuit.isSettable("switch", "relay");
   }
 
   /** Watts the circuit is drawing. Never negative: a backfeeding circuit reads as 0. */
-  public static double consumptionWatts(HomieTree tree, String circuitId) {
+  public static double consumptionWatts(final HomieTree tree, final String circuitId) {
     return tree.number(circuitId, "meter", "active-power").map(p -> Math.max(0.0, -p)).orElse(0.0);
   }
 
   /** Total energy the circuit has drawn, in kWh. */
-  public static double consumedKilowattHours(HomieTree tree, String circuitId) {
+  public static double consumedKilowattHours(final HomieTree tree, final String circuitId) {
     return tree.number(circuitId, "meter", "exported-energy").map(wh -> Math.max(0.0, wh) / 1000.0).orElse(0.0);
   }
 
-  public static double currentAmps(HomieTree tree, String circuitId) {
+  public static double currentAmps(final HomieTree tree, final String circuitId) {
     return tree.number(circuitId, "meter", "current").map(Math::abs).orElse(0.0);
   }
 
@@ -130,9 +130,9 @@ public final class SpanReadings {
    * the house. Summing the panels' circuits gives the house total without double counting, as
    * long as one panel is not fed from a breaker on the other.
    */
-  public static double panelConsumptionWatts(HomieTree tree) {
-    double total = 0;
-    for (Device circuit : tree.ofType(HomieTree.TYPE_CIRCUIT)) {
+  public static double panelConsumptionWatts(final HomieTree tree) {
+    var total = 0D;
+    for (final var circuit : tree.ofType(HomieTree.TYPE_CIRCUIT)) {
       if (!isCommissionedFeed(name(tree, circuit))) {
         total += consumptionWatts(tree, circuit.id());
       }
@@ -140,14 +140,14 @@ public final class SpanReadings {
     return total;
   }
 
-  static boolean isCommissionedFeed(String circuitName) {
+  static boolean isCommissionedFeed(final String circuitName) {
     return circuitName.startsWith("Commissioned ");
   }
 
   /** Average of the panel's two line voltages, or 0 when unknown. */
-  public static double panelVoltage(HomieTree tree) {
-    Optional<Double> a = tree.number(tree.rootId(), "meter", "voltage-a");
-    Optional<Double> b = tree.number(tree.rootId(), "meter", "voltage-b");
+  public static double panelVoltage(final HomieTree tree) {
+    final var a = tree.number(tree.rootId(), "meter", "voltage-a");
+    final var b = tree.number(tree.rootId(), "meter", "voltage-b");
     if (a.isPresent() && b.isPresent()) {
       return (a.get() + b.get()) / 2.0;
     }
@@ -156,20 +156,20 @@ public final class SpanReadings {
 
   // ------------------------------------------------------------------ battery
 
-  public static Optional<Device> battery(HomieTree tree) {
+  public static Optional<Device> battery(final HomieTree tree) {
     return tree.ofType(HomieTree.TYPE_BESS).stream().findFirst();
   }
 
-  public static Optional<Device> mid(HomieTree tree) {
+  public static Optional<Device> mid(final HomieTree tree) {
     return tree.ofType(HomieTree.TYPE_MID).stream().findFirst();
   }
 
   /** State of charge as a whole percentage, clamped to 0–100. */
-  public static Optional<Integer> stateOfCharge(HomieTree tree, String bessId) {
+  public static Optional<Integer> stateOfCharge(final HomieTree tree, final String bessId) {
     return tree.number(bessId, "soc", "soc").map(soc -> (int) Math.round(Math.max(0, Math.min(100, soc))));
   }
 
-  public static BatteryFlow batteryFlow(HomieTree tree) {
+  public static BatteryFlow batteryFlow(final HomieTree tree) {
     return tree.number(tree.rootId(), "power-flows", "battery")
         .map(watts -> {
           if (watts > BATTERY_IDLE_WATTS) {
@@ -184,7 +184,7 @@ public final class SpanReadings {
   }
 
   /** The MID's relay position: whether the home is connected to the grid. */
-  public static Grid grid(HomieTree tree) {
+  public static Grid grid(final HomieTree tree) {
     return mid(tree)
         .flatMap(mid -> tree.value(mid.id(), "grid", "islanding-state"))
         .map(value -> switch (value.trim()) {
@@ -196,7 +196,7 @@ public final class SpanReadings {
   }
 
   /** Minutes of backup left at the current draw, when the panel forecasts it. */
-  public static Optional<Integer> backupMinutesRemaining(HomieTree tree) {
+  public static Optional<Integer> backupMinutesRemaining(final HomieTree tree) {
     return tree.number(tree.rootId(), "shed-forecast", "total-time-remaining").map(Double::intValue);
   }
 }

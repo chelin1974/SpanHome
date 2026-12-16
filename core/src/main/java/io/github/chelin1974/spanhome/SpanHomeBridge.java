@@ -64,7 +64,7 @@ public final class SpanHomeBridge implements AutoCloseable {
 
   private final ScheduledExecutorService scheduler =
       Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread thread = new Thread(r, "span-home");
+        final Thread thread = new Thread(r, "span-home");
         thread.setDaemon(true);
         return thread;
       });
@@ -80,32 +80,32 @@ public final class SpanHomeBridge implements AutoCloseable {
 
   static final String VERSION = "1.0.0";
 
-  public SpanHomeBridge(SpanHomeConfig config) {
+  public SpanHomeBridge(final SpanHomeConfig config) {
     this.config = config;
   }
 
   /** Connects to every panel, waiting for each to describe its circuits. */
-  static List<SpanPanelConnection> connectAll(SpanHomeConfig config) throws Exception {
-    PanelCredentials credentials = PanelCredentials.load(config.credentialsFile());
-    List<SpanPanelConnection> connected = new ArrayList<>();
-    for (PanelEntry entry : config.panels) {
-      PanelCredentials.Panel panel =
+  static List<SpanPanelConnection> connectAll(final SpanHomeConfig config) throws Exception {
+    final PanelCredentials credentials = PanelCredentials.load(config.credentialsFile());
+    final var connected = new ArrayList<SpanPanelConnection>();
+    for (final var entry : config.panels) {
+      final var panel =
           credentials.get(entry.serial.trim())
               .orElseThrow(() -> new ConfigException(
                   "panel " + entry.serial + " is not registered yet (" + config.credentialsFile().toAbsolutePath()
                       + (credentials.serials().isEmpty()
-                          ? " has no panels"
-                          : " has " + String.join(", ", credentials.serials()))
+                      ? " has no panels"
+                      : " has " + String.join(", ", credentials.serials()))
                       + "). Run: java -jar span-home.jar --register --panel " + entry.serial.trim()));
       // A host in the config overrides the one saved at registration (say, a new DHCP lease).
       panel.host = entry.host();
 
-      SpanPanelConnection connection = new SpanPanelConnection(panel);
+      final var connection = new SpanPanelConnection(panel);
       log.info("connecting to panel {} at {}:{}", panel.serial, panel.host, panel.mqttsPort);
       connection.connect();
       connected.add(connection);
     }
-    for (SpanPanelConnection connection : connected) {
+    for (final var connection : connected) {
       if (!connection.awaitDiscovery(DISCOVERY_TIMEOUT)) {
         log.warn(
             "panel {} did not describe every device within {}s; missing {}. Continuing with what arrived.",
@@ -121,8 +121,8 @@ public final class SpanHomeBridge implements AutoCloseable {
     logWrittenPaths();
     connections.addAll(connectAll(config));
 
-    FileAuthInfo authInfo = FileAuthInfo.loadOrCreate(config.statePath());
-    InetAddress address = NetworkAddresses.resolve(config.bindAddress);
+    final FileAuthInfo authInfo = FileAuthInfo.loadOrCreate(config.statePath());
+    final InetAddress address = NetworkAddresses.resolve(config.bindAddress);
     if (address.isLoopbackAddress()) {
       log.warn(
           "advertising HomeKit on {}, a loopback address your iPhone cannot reach. Set \"bindAddress\" to this machine's LAN IP.",
@@ -147,13 +147,13 @@ public final class SpanHomeBridge implements AutoCloseable {
             "1.0.0",
             "1.0.0");
 
-    AccessoryIds ids = AccessoryIds.load(config.accessoryIdsFile());
+    final AccessoryIds ids = AccessoryIds.load(config.accessoryIdsFile());
     List<HomekitAccessory> accessories = new ArrayList<>();
-    List<String> takenNames = new ArrayList<>();
+    final var takenNames = new ArrayList<String>();
 
-    for (int i = 0; i < connections.size(); i++) {
-      SpanPanelConnection connection = connections.get(i);
-      PanelEntry entry = config.panels.get(i);
+    for (var i = 0; i < connections.size(); i++) {
+      final var connection = connections.get(i);
+      final var entry = config.panels.get(i);
       accessories.addAll(buildPanel(connection, entry, ids, takenNames));
     }
 
@@ -207,7 +207,7 @@ public final class SpanHomeBridge implements AutoCloseable {
   }
 
   /** The Breaker Board page and the OTLP export. Neither can stop HomeKit from running. */
-  private void startDashboardAndMetrics(InetAddress address) {
+  private void startDashboardAndMetrics(final InetAddress address) {
     model = new DashboardModel(dashboardPanels, config::roomOf);
 
     config.otlpUri().ifPresentOrElse(
@@ -220,7 +220,7 @@ public final class SpanHomeBridge implements AutoCloseable {
     if (dashboardServedElsewhere || config.dashboardPort <= 0) {
       return;
     }
-    PrometheusHistory history = config.prometheusUri().map(PrometheusHistory::new).orElse(null);
+    final var history = config.prometheusUri().map(PrometheusHistory::new).orElse(null);
     try {
       dashboard = new DashboardServer(config.dashboardPort, model, history, config.dashboardPasscode,
           () -> advertisementFailure().orElse(null));
@@ -235,27 +235,27 @@ public final class SpanHomeBridge implements AutoCloseable {
   }
 
   private List<HomekitAccessory> buildPanel(
-      SpanPanelConnection connection, PanelEntry entry, AccessoryIds ids, List<String> takenNames) {
-    HomieTree tree = connection.tree();
-    String label = entry.label();
-    Map<String, CircuitOutlet> outlets = new ConcurrentHashMap<>();
-    List<HomekitAccessory> built = new ArrayList<>();
-    int switchable = 0;
+      final SpanPanelConnection connection, final PanelEntry entry, final AccessoryIds ids, final List<String> takenNames) {
+    final var tree = connection.tree();
+    final var label = entry.label();
+    final var outlets = new ConcurrentHashMap<String, CircuitOutlet>();
+    final var built = new ArrayList<HomekitAccessory>();
+    var switchable = 0;
 
     // Each unit becomes one outlet: a single circuit, or the legs of a combinedCircuits entry.
-    List<List<Device>> units = new ArrayList<>();
-    Map<String, List<Device>> combined = new LinkedHashMap<>();
-    for (Device circuit : SpanReadings.circuits(tree)) {
-      String name = SpanReadings.name(tree, circuit);
+    final var units = new ArrayList<List<Device>>();
+    final var combined = new LinkedHashMap<String, List<Device>>();
+    for (final var circuit : SpanReadings.circuits(tree)) {
+      final String name = SpanReadings.name(tree, circuit);
       if (config.isHidden(label, name, circuit.id())) {
         continue;
       }
-      String combinedName = config.combinedNameOf(label, name, circuit.id());
+      final var combinedName = config.combinedNameOf(label, name, circuit.id());
       if (combinedName == null) {
         units.add(List.of(circuit));
       } else {
         combined.computeIfAbsent(combinedName, k -> {
-          List<Device> legs = new ArrayList<>();
+          final var legs = new ArrayList<Device>();
           units.add(legs);
           return legs;
         }).add(circuit);
@@ -268,12 +268,12 @@ public final class SpanHomeBridge implements AutoCloseable {
       }
     });
 
-    for (List<Device> unit : units) {
-      Device circuit = unit.get(0);
-      String name = SpanReadings.name(tree, circuit);
-      String combinedName = unit.size() > 1 ? config.combinedNameOf(label, name, circuit.id()) : null;
-      boolean wanted = unit.stream().allMatch(leg -> config.isSwitchable(label, SpanReadings.name(tree, leg), leg.id()));
-      boolean controllable = unit.stream().allMatch(leg -> SpanReadings.relayControllable(tree, leg));
+    for (final var unit : units) {
+      final var circuit = unit.get(0);
+      final String name = SpanReadings.name(tree, circuit);
+      final String combinedName = unit.size() > 1 ? config.combinedNameOf(label, name, circuit.id()) : null;
+      final var wanted = unit.stream().allMatch(leg -> config.isSwitchable(label, SpanReadings.name(tree, leg), leg.id()));
+      final var controllable = unit.stream().allMatch(leg -> SpanReadings.relayControllable(tree, leg));
       // Only worth saying when the circuit was named: under the "*" default, circuits the panel
       // will not switch are expected, and listing them on every start is noise.
       if (wanted && !controllable && config.isNamedInSwitchCircuits(label, name, circuit.id())) {
@@ -291,8 +291,8 @@ public final class SpanHomeBridge implements AutoCloseable {
 
       // A combined circuit keeps its first leg's accessory ID, so Home keeps that accessory's
       // room and scenes; the other legs' accessories go away.
-      List<String> legIds = unit.stream().map(Device::id).toList();
-      CircuitOutlet outlet =
+      final List<String> legIds = unit.stream().map(Device::id).toList();
+      final var outlet =
           new CircuitOutlet(
               ids.idFor(circuit.id()),
               legIds,
@@ -313,7 +313,7 @@ public final class SpanHomeBridge implements AutoCloseable {
       // Its own accessory, so the Home app gives the reading a tile of its own next to the
       // switch. As a second service on the outlet, Home would fold it into the switch's tile.
       if (config.showWattsInHome) {
-        String powerName = HomeKitNames.unique(HomeKitNames.clean(display + " Power", display), takenNames);
+        final String powerName = HomeKitNames.unique(HomeKitNames.clean(display + " Power", display), takenNames);
         takenNames.add(powerName);
         built.add(new PowerSensor(
             ids.idFor("power:" + circuit.id()), powerName, circuit.id() + "-power",
@@ -326,9 +326,9 @@ public final class SpanHomeBridge implements AutoCloseable {
 
     BackupBattery battery = null;
     if (config.showBattery == null || config.showBattery) {
-      Device bess = SpanReadings.battery(tree).orElse(null);
+      final var bess = SpanReadings.battery(tree).orElse(null);
       if (bess != null) {
-        String name = HomeKitNames.unique(HomeKitNames.clean(label + " Grid", "Grid"), takenNames);
+        final String name = HomeKitNames.unique(HomeKitNames.clean(label + " Grid", "Grid"), takenNames);
         takenNames.add(name);
         battery = new BackupBattery(ids.idFor(bess.id()), name, tree, bess.id());
         built.add(battery);
@@ -337,17 +337,17 @@ public final class SpanHomeBridge implements AutoCloseable {
       }
     }
 
-    Set<String> hiddenIds = new HashSet<>();
-    for (Device circuit : SpanReadings.circuits(tree)) {
+    final var hiddenIds = new HashSet<String>();
+    for (final var circuit : SpanReadings.circuits(tree)) {
       if (config.isHidden(label, SpanReadings.name(tree, circuit), circuit.id())) {
         hiddenIds.add(circuit.id());
       }
     }
     dashboardPanels.add(new DashboardModel.PanelSource(label, tree, outlets, hiddenIds, connection::isConnected));
 
-    BackupBattery finalBattery = battery;
+    final var finalBattery = battery;
     tree.addListener((deviceId, node, property, value) -> {
-      CircuitOutlet outlet = outlets.get(deviceId);
+      final var outlet = outlets.get(deviceId);
       if (outlet != null) {
         outlet.propertyChanged(node, property);
       }
@@ -367,20 +367,20 @@ public final class SpanHomeBridge implements AutoCloseable {
    * <p>Totals are sums of circuit draw (see {@link SpanReadings#panelConsumptionWatts}), so the
    * panel and house figures always agree with the per-circuit readings.
    */
-  private List<HomekitAccessory> buildPowerSensors(AccessoryIds ids, List<String> takenNames) {
-    List<HomekitAccessory> sensors = new ArrayList<>();
-    for (int i = 0; i < connections.size(); i++) {
-      HomieTree tree = connections.get(i).tree();
-      String name = HomeKitNames.unique(HomeKitNames.clean(config.panels.get(i).label() + " Power", "Panel Power"), takenNames);
+  private List<HomekitAccessory> buildPowerSensors(final AccessoryIds ids, final List<String> takenNames) {
+    final var sensors = new ArrayList<HomekitAccessory>();
+    for (var i = 0; i < connections.size(); i++) {
+      final var tree = connections.get(i).tree();
+      final String name = HomeKitNames.unique(HomeKitNames.clean(config.panels.get(i).label() + " Power", "Panel Power"), takenNames);
       takenNames.add(name);
       sensors.add(new PowerSensor(
           ids.idFor("power:" + tree.rootId()), name, tree.rootId() + "-power",
           () -> SpanReadings.panelConsumptionWatts(tree), scheduler));
     }
     if (connections.size() > 1) {
-      String name = HomeKitNames.unique("House Power", takenNames);
+      final String name = HomeKitNames.unique("House Power", takenNames);
       takenNames.add(name);
-      List<HomieTree> trees = connections.stream().map(SpanPanelConnection::tree).toList();
+      final List<HomieTree> trees = connections.stream().map(SpanPanelConnection::tree).toList();
       sensors.add(new PowerSensor(
           ids.idFor("power:house"), name, "house-power",
           () -> trees.stream().mapToDouble(SpanReadings::panelConsumptionWatts).sum(), scheduler));
@@ -465,11 +465,11 @@ public final class SpanHomeBridge implements AutoCloseable {
    * is for the caller to decide what to do. Main exits non-zero so the service manager
    * restarts a process that cannot recover on its own.
    */
-  public void onAdvertisementFailure(Consumer<String> listener) {
+  public void onAdvertisementFailure(final Consumer<String> listener) {
     this.advertisementFailureListener = listener == null ? reason -> {} : listener;
   }
 
-  private void onAdvertisementDead(String reason) {
+  private void onAdvertisementDead(final String reason) {
     try {
       advertisementFailureListener.accept(reason);
     } catch (RuntimeException e) {

@@ -17,9 +17,9 @@ class FailuresTest {
    */
   @Test
   void includesTheCauseThatSaysWhatWentWrong() {
-    FileSystemException cause =
+    final var cause =
         new FileSystemException("/data/span-home.state.json", null, "No space left on device");
-    UncheckedIOException thrown =
+    final var thrown =
         new UncheckedIOException(
             "could not save HomeKit pairing state to /data/span-home.state.json", cause);
 
@@ -31,7 +31,7 @@ class FailuresTest {
 
   @Test
   void joinsEveryDistinctMessageInTheChain() {
-    Throwable thrown = new IllegalStateException("outer", new IOException("middle", new RuntimeException("inner")));
+    final var thrown = new IllegalStateException("outer", new IOException("middle", new RuntimeException("inner")));
 
     assertEquals("outer: middle: inner", Failures.describe(thrown));
   }
@@ -39,7 +39,7 @@ class FailuresTest {
   /** Wrappers routinely copy the cause's message upwards; saying it twice adds nothing. */
   @Test
   void doesNotRepeatAnIdenticalMessage() {
-    Throwable thrown = new IllegalStateException("same", new IOException("same"));
+    final var thrown = new IllegalStateException("same", new IOException("same"));
 
     assertEquals("same", Failures.describe(thrown));
   }
@@ -57,7 +57,7 @@ class FailuresTest {
 
   @Test
   void keepsAUsefulCauseBehindAMessagelessWrapper() {
-    Throwable thrown = new RuntimeException(null, new IOException("No space left on device"));
+    final var thrown = new RuntimeException(null, new IOException("No space left on device"));
 
     assertEquals("RuntimeException: No space left on device", Failures.describe(thrown));
   }
@@ -65,8 +65,8 @@ class FailuresTest {
   /** A self-referencing chain must not hang the logger. */
   @Test
   void survivesACyclicChain() {
-    IOException first = new IOException("first");
-    IllegalStateException second = new IllegalStateException("second", first);
+    final var first = new IOException("first");
+    final var second = new IllegalStateException("second", first);
     first.initCause(second);
 
     assertEquals("second: first", Failures.describe(second));

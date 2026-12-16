@@ -18,8 +18,8 @@ final class PanelFixture {
   private PanelFixture() {}
 
   static HomieTree tree() {
-    HomieTree tree = new HomieTree(PANEL);
-    for (String[] message : messages()) {
+    final var tree = new HomieTree(PANEL);
+    for (final var message : messages()) {
       tree.accept(message[0], message[1]);
     }
     return tree;
@@ -83,7 +83,7 @@ final class PanelFixture {
     };
   }
 
-  static String circuit(String name, boolean relaySettable) {
+  static String circuit(final String name, final boolean relaySettable) {
     return "{\"name\":\"" + name + "\",\"type\":\"energy.ebus.device.circuit\",\"root\":\"" + PANEL
         + "\",\"parent\":\"" + PANEL + "\",\"nodes\":{"
         + "\"switch\":{\"type\":\"energy.ebus.capability.switch\",\"properties\":{"

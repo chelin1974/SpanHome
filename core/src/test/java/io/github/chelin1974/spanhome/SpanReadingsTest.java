@@ -75,7 +75,7 @@ class SpanReadingsTest {
   @Test
   @DisplayName("circuits are listed in breaker-space order")
   void order() {
-    var circuits = SpanReadings.circuits(tree);
+    final var circuits = SpanReadings.circuits(tree);
     assertEquals(PV, circuits.get(0).id()); // spaces 1,3
     assertEquals(FRIDGE, circuits.get(1).id()); // space 3
     assertEquals(HOT_TUB, circuits.get(2).id()); // spaces 17,19

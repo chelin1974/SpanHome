@@ -55,20 +55,20 @@ public final class FileAuthInfo implements HomekitAuthInfo {
     public boolean admin;
   }
 
-  private FileAuthInfo(Path file, State state) {
+  private FileAuthInfo(final Path file, final State state) {
     this.file = file;
     this.state = state;
   }
 
   /** Loads the pairing state, generating and saving a fresh identity on first run. */
-  public static FileAuthInfo loadOrCreate(Path file) {
+  public static FileAuthInfo loadOrCreate(final Path file) {
     try {
       if (Files.isReadable(file) && !isEmpty(file)) {
-        State existing = MAPPER.readValue(Files.readString(file), State.class);
+        final State existing = MAPPER.readValue(Files.readString(file), State.class);
         if (existing.users == null) {
           existing.users = new LinkedHashMap<>();
         }
-        FileAuthInfo info = new FileAuthInfo(file, existing);
+        final var info = new FileAuthInfo(file, existing);
         log.info(
             "loaded HomeKit pairing state from {} ({} paired controller(s))",
             file,
@@ -91,13 +91,13 @@ public final class FileAuthInfo implements HomekitAuthInfo {
             file);
       }
 
-      State fresh = new State();
+      final var fresh = new State();
       fresh.pin = HomekitServer.generatePin();
       fresh.mac = HomekitServer.generateMac();
       fresh.salt = HomekitServer.generateSalt().toString();
       fresh.privateKey = Base64.getEncoder().encodeToString(HomekitServer.generateKey());
 
-      FileAuthInfo info = new FileAuthInfo(file, fresh);
+      final var info = new FileAuthInfo(file, fresh);
       info.save();
       log.info("created new HomeKit pairing state at {}", file);
       return info;
@@ -131,13 +131,13 @@ public final class FileAuthInfo implements HomekitAuthInfo {
   }
 
   @Override
-  public void createUser(String username, byte[] publicKey) {
+  public void createUser(final String username, final byte[] publicKey) {
     createUser(username, publicKey, state.users.isEmpty());
   }
 
   @Override
-  public void createUser(String username, byte[] publicKey, boolean isAdmin) {
-    User user = new User();
+  public void createUser(final String username, final byte[] publicKey, final boolean isAdmin) {
+    final var user = new User();
     user.publicKey = Base64.getEncoder().encodeToString(publicKey);
     user.admin = isAdmin;
     state.users.put(username, user);
@@ -146,7 +146,7 @@ public final class FileAuthInfo implements HomekitAuthInfo {
   }
 
   @Override
-  public void removeUser(String username) {
+  public void removeUser(final String username) {
     if (state.users.remove(username) != null) {
       save();
       log.info("unpaired controller {}", username);
@@ -154,8 +154,8 @@ public final class FileAuthInfo implements HomekitAuthInfo {
   }
 
   @Override
-  public byte[] getUserPublicKey(String username) {
-    User user = state.users.get(username);
+  public byte[] getUserPublicKey(final String username) {
+    final var user = state.users.get(username);
     return user == null ? null : Base64.getDecoder().decode(user.publicKey);
   }
 
@@ -165,8 +165,8 @@ public final class FileAuthInfo implements HomekitAuthInfo {
   }
 
   @Override
-  public boolean userIsAdmin(String username) {
-    User user = state.users.get(username);
+  public boolean userIsAdmin(final String username) {
+    final var user = state.users.get(username);
     return user != null && user.admin;
   }
 
@@ -176,7 +176,7 @@ public final class FileAuthInfo implements HomekitAuthInfo {
   }
 
   /** True for a file that exists but holds nothing, or only whitespace. */
-  private static boolean isEmpty(Path file) throws IOException {
+  private static boolean isEmpty(final Path file) throws IOException {
     return Files.size(file) == 0L || Files.readString(file).isBlank();
   }
 
@@ -194,13 +194,13 @@ public final class FileAuthInfo implements HomekitAuthInfo {
    * never briefly world-readable, and is cleaned up if anything fails.
    */
   private void save() {
-    Path parent = file.toAbsolutePath().getParent();
+    final var parent = file.toAbsolutePath().getParent();
     Path temporary = null;
     try {
       if (parent != null) {
         Files.createDirectories(parent);
       }
-      String document = MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(state);
+      final var document = MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(state);
 
       // In the same directory, so the move cannot cross a filesystem boundary and fall back
       // to a copy - which would reintroduce exactly the partial write this avoids.
@@ -227,7 +227,7 @@ public final class FileAuthInfo implements HomekitAuthInfo {
   }
 
   /** Best effort: POSIX only, and silently skipped elsewhere (e.g. Windows). */
-  private static void restrictPermissions(Path target) {
+  private static void restrictPermissions(final Path target) {
     try {
       Files.setPosixFilePermissions(
           target, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));

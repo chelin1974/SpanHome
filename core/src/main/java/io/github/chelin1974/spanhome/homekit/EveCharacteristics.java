@@ -28,14 +28,14 @@ public final class EveCharacteristics {
 
   /** A read-only, notifying float. */
   static FloatCharacteristic readOnly(
-      String type,
-      String description,
-      double max,
-      double step,
-      String unit,
-      Supplier<CompletableFuture<Double>> getter,
-      Consumer<HomekitCharacteristicChangeCallback> subscriber,
-      Runnable unsubscriber) {
+      final String type,
+      final String description,
+      final double max,
+      final double step,
+      final String unit,
+      final Supplier<CompletableFuture<Double>> getter,
+      final Consumer<HomekitCharacteristicChangeCallback> subscriber,
+      final Runnable unsubscriber) {
     return new FloatCharacteristic(
         type,
         description,

@@ -26,18 +26,18 @@ import org.junit.jupiter.api.Test;
  */
 class AccessoryListingTest {
 
-  static List<Service> registered(HomekitAccessory accessory) {
-    List<Service> all = new ArrayList<>();
-    for (Service service : accessory.getServices()) {
+  static List<Service> registered(final HomekitAccessory accessory) {
+    final var all = new ArrayList<Service>();
+    for (final var service : accessory.getServices()) {
       all.add(service);
       all.addAll(service.getLinkedServices());
     }
     return all;
   }
 
-  static void assertNoDuplicates(HomekitAccessory accessory) {
-    Map<Service, Boolean> seen = new IdentityHashMap<>();
-    for (Service service : registered(accessory)) {
+  static void assertNoDuplicates(final HomekitAccessory accessory) {
+    final var seen = new IdentityHashMap<Service, Boolean>();
+    for (final var service : registered(accessory)) {
       assertTrue(seen.put(service, true) == null, "service registered twice: " + service.getType());
     }
   }
@@ -45,11 +45,11 @@ class AccessoryListingTest {
   @Test
   @DisplayName("the backup accessory registers grid and battery once each")
   void backupBattery() {
-    HomieTree tree = PanelFixture.tree();
-    BackupBattery battery = new BackupBattery(10, "Main Grid", tree, BESS);
+    final HomieTree tree = PanelFixture.tree();
+    final var battery = new BackupBattery(10, "Main Grid", tree, BESS);
 
     assertNoDuplicates(battery);
-    List<String> types = registered(battery).stream().map(Service::getType).toList();
+    final List<String> types = registered(battery).stream().map(Service::getType).toList();
     assertEquals(
         List.of("00000080-0000-1000-8000-0026BB765291", "00000096-0000-1000-8000-0026BB765291"),
         types,
@@ -59,8 +59,8 @@ class AccessoryListingTest {
   @Test
   @DisplayName("a circuit outlet registers each service once")
   void circuitOutlet() {
-    HomieTree tree = PanelFixture.tree();
-    var scheduler = Executors.newSingleThreadScheduledExecutor();
+    final HomieTree tree = PanelFixture.tree();
+    final var scheduler = Executors.newSingleThreadScheduledExecutor();
     try {
       assertNoDuplicates(new CircuitOutlet(2, HOT_TUB, "Hot Tub", PANEL, tree, true, (id, on) -> {}, scheduler));
     } finally {
