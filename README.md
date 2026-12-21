@@ -582,7 +582,7 @@ which helps with long names: `"Master bed*"`, or `"Second: Lights*"` for one pan
 | The Home app doesn't find the bridge | Same network as your iPhone and Home hub, no guest Wi-Fi or VLAN in between. Check the advertised address in the log is your LAN IP; if not, set `bindAddress`. On Linux, open the firewall ports above. |
 | No setup code in the log | The bridge is already paired. To pair again, remove it in the Home app, stop the bridge, delete `span-home.state.json`, and start it. |
 | "panel … is not registered yet" | Run `--register` for that panel. |
-| Accessories show "No Response" | The bridge isn't running, or the machine is asleep. Check the log. |
+| Accessories show "No Response" | The bridge isn't running, or the machine is asleep. Check the log. If every accessory on the bridge went at once, look for `HomeKit advertisement is dead`: the bridge checks every minute that it still answers Bonjour queries for itself, and after three failures in a row it exits with status 70 so systemd, launchd, Docker or Kubernetes starts it afresh. |
 | Breaker Board graphs are empty | Set `prometheusUrl` and check Prometheus is running: `curl -s localhost:9090/-/ready`. Graphs fill in as history is recorded. |
 | Grafana panels say "No data" | Check Prometheus has the data: `curl -s 'localhost:9090/api/v1/query?query=span_house_power_watts'`. Restart Grafana with `docker compose --profile grafana restart grafana`. |
 
