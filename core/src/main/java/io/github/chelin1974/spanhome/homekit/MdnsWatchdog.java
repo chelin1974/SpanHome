@@ -158,10 +158,53 @@ public final class MdnsWatchdog {
    * {@code new HomekitServer(jmdns, port)}, which advertises through it.
    */
   public JmDNS createJmDns(final InetAddress address) throws IOException {
-    final JmDNS jmdns = JmDNS.create(address);
+    final var hostLabel = shortenedHostLabel(address.getHostName(), address.getHostAddress());
+    hostLabel.ifPresent(
+        label ->
+            log.info(
+                "this machine's name \"{}\" is too long for an mDNS host name; advertising as"
+                    + " {}.local. instead",
+                address.getHostName(),
+                label));
+    final JmDNS jmdns = JmDNS.create(address, hostLabel.orElse(null));
     attachTo(jmdns);
     responder.set(jmdns);
     return jmdns;
+  }
+
+  /**
+   * A host label for JmDNS when the one it would make for itself is too long, else empty.
+   *
+   * <p>JmDNS names the host after the machine: the reverse-DNS name with every dot turned into a
+   * dash, plus {@code .local.}. A DNS label holds at most 63 bytes, and JmDNS does not check. A
+   * cloud VM's name easily runs past that - a GitHub runner's
+   * {@code runnervmee2he.1jbrb3qi2g2ujigidzf4jgcjbf.phxx.internal.cloudapp.net} becomes a
+   * 67-byte label - and then JmDNS announces, reports itself healthy, and never answers a
+   * single query, because every answer carries the host name. Apple Home cannot find the
+   * bridge, and the answer probe would rightly restart it forever. Cut to 63 bytes, the same
+   * machine answers normally.
+   *
+   * <p>Empty whenever JmDNS's own name fits, so an ordinary host is named exactly as before.
+   */
+  static Optional<String> shortenedHostLabel(final String hostName, final String hostAddress) {
+    var name = hostName == null ? "" : hostName;
+    if (name.contains("in-addr.arpa") || name.equals(hostAddress)) {
+      name = hostAddress == null ? "" : hostAddress;
+    }
+    final var local = name.indexOf(".local");
+    if (local > 0) {
+      name = name.substring(0, local);
+    }
+    final var label = name.replaceAll("[:%.]", "-");
+    if (label.getBytes(StandardCharsets.UTF_8).length <= 63) {
+      return Optional.empty();
+    }
+
+    var cut = label.substring(0, 63);
+    while (cut.getBytes(StandardCharsets.UTF_8).length > 63) {
+      cut = cut.substring(0, cut.length() - 1);
+    }
+    return Optional.of(cut.replaceAll("-+$", ""));
   }
 
   /**

@@ -274,6 +274,28 @@ class MdnsWatchdogTest {
     }
 
     @Test
+    @DisplayName("leaves an ordinary host name to JmDNS, and cuts one too long for a DNS label")
+    void hostLabels() {
+      assertEquals(
+          Optional.empty(), MdnsWatchdog.shortenedHostLabel("Charlies-Mac-mini.local", "10.0.0.2"));
+      assertEquals(Optional.empty(), MdnsWatchdog.shortenedHostLabel("10.0.0.2", "10.0.0.2"));
+      assertEquals(
+          Optional.empty(),
+          MdnsWatchdog.shortenedHostLabel("2.0.0.10.in-addr.arpa", "10.0.0.2"));
+
+      // A GitHub runner's name, on which JmDNS 3.5.6 answered nothing at all.
+      final var label =
+          MdnsWatchdog.shortenedHostLabel(
+                  "runnervmee2he.1jbrb3qi2g2ujigidzf4jgcjbf.phxx.internal.cloudapp.net",
+                  "10.1.0.240")
+              .orElseThrow();
+      assertTrue(label.length() <= 63, label);
+      assertTrue(label.startsWith("runnervmee2he-1jbrb3qi2g2ujigidzf4jgcjbf-phxx-"), label);
+      assertFalse(label.endsWith("-"), label);
+      assertFalse(label.contains("."), label);
+    }
+
+    @Test
     @DisplayName("passes without touching the network while nothing is advertised yet")
     void nothingToAskForYet() throws IOException {
       // 192.0.2.1 is TEST-NET-1: binding to it would throw, so passing proves no socket opened.
@@ -336,6 +358,39 @@ class MdnsWatchdogTest {
               address.get(), watchdog::advertisedName, Duration.ofMillis(1500));
       final var failure = assertThrows(IOException.class, afterClose::send);
       assertTrue(failure.getMessage().contains("Watchdog Test"), failure.getMessage());
+    }
+
+    /**
+     * JmDNS 3.5.6, left to name itself on a machine with a long name, announces and then
+     * answers nothing. Seen on a GitHub runner; reproduced here on any machine by giving the
+     * address that runner's name.
+     */
+    @Test
+    @DisplayName("is answered on a machine whose name is too long for a DNS label")
+    void answersOnAMachineWithALongName() throws Exception {
+      final var address = lanAddressWithMulticast();
+      assumeTrue(address.isPresent(), "no LAN address that loops multicast back to itself");
+      final var longNamed =
+          InetAddress.getByAddress(
+              "runnervmee2he.1jbrb3qi2g2ujigidzf4jgcjbf.phxx.internal.cloudapp.net",
+              address.get().getAddress());
+
+      final var watchdog = new MdnsWatchdog(longNamed, reason -> {});
+      final var jmdns = watchdog.createJmDns(longNamed);
+      try {
+        jmdns.registerService(
+            ServiceInfo.create(MdnsWatchdog.HAP_SERVICE_TYPE, "Long Name Test", 51998, "test"));
+        assertTrue(jmdns.getHostName().length() <= 63 + ".local.".length(), jmdns.getHostName());
+
+        final var probe =
+            MdnsWatchdog.answerProbe(
+                longNamed, watchdog::advertisedName, MdnsWatchdog.ANSWER_TIMEOUT);
+        assertTrue(
+            answersWithin(probe, Duration.ofSeconds(15)),
+            "JmDNS answers with host name " + jmdns.getHostName());
+      } finally {
+        jmdns.close();
+      }
     }
 
     private static boolean answersWithin(final MdnsWatchdog.Probe probe, final Duration limit)
