@@ -6,6 +6,8 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.MulticastSocket;
+import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -304,6 +306,11 @@ public final class MdnsWatchdog {
    * the owner of a name answers an SRV query for it, so a reply means this bridge's
    * responder, not some other device, is alive and hearing queries.
    *
+   * <p>The query leaves by the bridge's own interface, set explicitly as JmDNS sets it on its
+   * socket. Binding to the address is not enough: macOS sends multicast by the default
+   * interface whatever the source address, so on a Mac whose default route is a VPN the
+   * query would go out the tunnel, never reach JmDNS, and declare a healthy bridge dead.
+   *
    * <p>Before HAP-Java has registered the service there is no name to ask for, and the probe
    * passes: the multicast send has already been tested, and there is nothing to discover yet.
    */
@@ -322,7 +329,12 @@ public final class MdnsWatchdog {
       final var group = InetAddress.getByName(MDNS_GROUP);
       final var deadline = System.nanoTime() + timeout.toNanos();
 
-      try (var socket = new DatagramSocket(new InetSocketAddress(address, 0))) {
+      try (var socket = new MulticastSocket(new InetSocketAddress(address, 0))) {
+        final var nic = NetworkInterface.getByInetAddress(address);
+        if (nic != null) {
+          socket.setNetworkInterface(nic);
+        }
+        socket.setTimeToLive(255);
         socket.send(new DatagramPacket(query, query.length, group, MDNS_PORT));
 
         final var buffer = new byte[9000];

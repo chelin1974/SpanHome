@@ -304,7 +304,22 @@ class MdnsWatchdogTest {
             MdnsWatchdog.answerProbe(
                 address.get(), watchdog::advertisedName, MdnsWatchdog.ANSWER_TIMEOUT);
         // JmDNS only answers once it has probed for and announced the name, a few seconds.
-        assertTrue(answersWithin(probe, Duration.ofSeconds(15)), "a live responder answers");
+        final var impl = (javax.jmdns.impl.JmDNSImpl) jmdns;
+        assertTrue(
+            answersWithin(probe, Duration.ofSeconds(15)),
+            () ->
+                "a live responder answers; it did not, on "
+                    + address.get()
+                    + " ("
+                    + interfaceName(address.get())
+                    + "), with JmDNS announced="
+                    + impl.isAnnounced()
+                    + " probing="
+                    + impl.isProbing()
+                    + " closed="
+                    + impl.isClosed()
+                    + "; usable addresses here: "
+                    + usableAddressesQuietly());
 
         final var stranger =
             MdnsWatchdog.answerProbe(
@@ -339,21 +354,15 @@ class MdnsWatchdogTest {
 
     /** An IPv4 address on which a multicast sent from this host comes back to it. */
     private static Optional<InetAddress> lanAddressWithMulticast() throws IOException {
-      final var addresses = new ArrayList<InetAddress>();
-      for (final var nic : java.util.Collections.list(NetworkInterface.getNetworkInterfaces())) {
-        if (nic.isUp() && !nic.isLoopback() && nic.supportsMulticast()) {
-          nic.inetAddresses()
-              .filter(java.net.Inet4Address.class::isInstance)
-              .forEach(addresses::add);
-        }
-      }
-      for (final var address : addresses) {
+      for (final var address : usableAddresses()) {
         try (var listener = new MulticastSocket(0)) {
           final var group = InetAddress.getByName("224.0.0.251");
           final var nic = NetworkInterface.getByInetAddress(address);
           listener.joinGroup(new InetSocketAddress(group, 0), nic);
           listener.setSoTimeout(1000);
-          try (var sender = new DatagramSocket(new InetSocketAddress(address, 0))) {
+          // Sent the way the probe sends: from the address, by its interface.
+          try (var sender = new MulticastSocket(new InetSocketAddress(address, 0))) {
+            sender.setNetworkInterface(nic);
             sender.send(new DatagramPacket(new byte[] {1}, 1, group, listener.getLocalPort()));
           }
           listener.receive(new DatagramPacket(new byte[16], 16));
@@ -365,6 +374,36 @@ class MdnsWatchdogTest {
         }
       }
       return Optional.empty();
+    }
+
+    /** Every IPv4 address on an up, non-loopback, multicast-capable interface. */
+    private static List<InetAddress> usableAddresses() throws IOException {
+      final var addresses = new ArrayList<InetAddress>();
+      for (final var nic : java.util.Collections.list(NetworkInterface.getNetworkInterfaces())) {
+        if (nic.isUp() && !nic.isLoopback() && nic.supportsMulticast()) {
+          nic.inetAddresses()
+              .filter(java.net.Inet4Address.class::isInstance)
+              .forEach(addresses::add);
+        }
+      }
+      return addresses;
+    }
+
+    private static String usableAddressesQuietly() {
+      try {
+        return usableAddresses().toString();
+      } catch (IOException e) {
+        return "unknown (" + e.getMessage() + ")";
+      }
+    }
+
+    private static String interfaceName(final InetAddress address) {
+      try {
+        final var nic = NetworkInterface.getByInetAddress(address);
+        return nic == null ? "no interface" : nic.getName();
+      } catch (IOException e) {
+        return "unknown interface";
+      }
     }
 
     private static byte[] header(
