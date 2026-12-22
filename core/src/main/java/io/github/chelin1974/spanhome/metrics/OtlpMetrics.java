@@ -1,5 +1,7 @@
 package io.github.chelin1974.spanhome.metrics;
 
+import io.github.chelin1974.spanhome.homekit.HomeKitSessions;
+import io.github.chelin1974.spanhome.homekit.HomeKitSessions.Histogram;
 import io.github.chelin1974.spanhome.span.HomieTree;
 import io.github.chelin1974.spanhome.span.HomieTree.Device;
 import io.github.chelin1974.spanhome.span.SpanReadings;
@@ -36,7 +38,16 @@ import java.util.Map;
  *   <tr><td>span.battery.charge</td><td>gauge</td><td>%</td><td>panel</td></tr>
  *   <tr><td>span.battery.power</td><td>gauge, + charging</td><td>W</td><td>panel</td></tr>
  *   <tr><td>span.grid.connected</td><td>gauge (1 = on grid)</td><td>none</td><td>panel</td></tr>
+ *   <tr><td>span.homekit.connections</td><td>gauge</td><td>none</td><td>homekit.verified</td></tr>
+ *   <tr><td>span.homekit.connections.closed</td><td>cumulative sum</td><td>none</td><td>homekit.verified</td></tr>
+ *   <tr><td>span.homekit.requests</td><td>cumulative sum</td><td>none</td><td>homekit.route, homekit.outcome</td></tr>
+ *   <tr><td>span.homekit.request.duration</td><td>histogram</td><td>s</td><td>homekit.route</td></tr>
+ *   <tr><td>span.homekit.events</td><td>cumulative sum</td><td>none</td><td>homekit.delivered</td></tr>
  * </table>
+ *
+ * <p>The HomeKit series describe the bridge rather than the panels, so they go out even while
+ * every panel is disconnected: that is exactly when it matters whether Apple Home still gets
+ * answers.
  */
 public final class OtlpMetrics {
 
@@ -45,6 +56,9 @@ public final class OtlpMetrics {
 
   /** One reading. {@code cumulative} marks a monotonic sum rather than a gauge. */
   public record Point(String name, String unit, String description, boolean cumulative, double value, Map<String, String> attributes) {}
+
+  /** One cumulative histogram series. */
+  public record HistogramPoint(String name, String unit, String description, Histogram histogram, Map<String, String> attributes) {}
 
   private OtlpMetrics() {}
 
@@ -100,13 +114,59 @@ public final class OtlpMetrics {
     return points;
   }
 
+  /** What the bridge's HomeKit connections have done: counts and gauges. */
+  public static List<Point> homeKit(final HomeKitSessions.Snapshot snapshot) {
+    final var points = new ArrayList<Point>();
+    final var connections = "Open HomeKit connections, by whether the controller has completed pair-verify";
+    points.add(new Point("span.homekit.connections", "", connections, false,
+        snapshot.verifiedConnections(), Map.of("homekit.verified", "true")));
+    points.add(new Point("span.homekit.connections", "", connections, false,
+        snapshot.unverifiedConnections(), Map.of("homekit.verified", "false")));
+    final var closed = "HomeKit connections closed, by whether the controller had completed pair-verify";
+    points.add(new Point("span.homekit.connections.closed", "", closed, true,
+        snapshot.closedVerified(), Map.of("homekit.verified", "true")));
+    points.add(new Point("span.homekit.connections.closed", "", closed, true,
+        snapshot.closedUnverified(), Map.of("homekit.verified", "false")));
+    snapshot.requests().entrySet().stream()
+        .sorted(Map.Entry.comparingByKey(java.util.Comparator
+            .comparing((HomeKitSessions.RequestKey key) -> key.route())
+            .thenComparing(HomeKitSessions.RequestKey::outcome)))
+        .forEach(entry -> points.add(new Point("span.homekit.requests", "",
+            "HomeKit requests answered, by kind and outcome", true, entry.getValue(),
+            Map.of("homekit.route", entry.getKey().route().label(),
+                "homekit.outcome", entry.getKey().outcome().label()))));
+    final var events = "Characteristic change notifications offered to HomeKit controllers";
+    points.add(new Point("span.homekit.events", "", events, true,
+        snapshot.eventsSent(), Map.of("homekit.delivered", "true")));
+    points.add(new Point("span.homekit.events", "", events, true,
+        snapshot.eventsDropped(), Map.of("homekit.delivered", "false")));
+    return points;
+  }
+
+  /** HomeKit request latency, one series per kind of request seen so far. */
+  public static List<HistogramPoint> homeKitDurations(final HomeKitSessions.Snapshot snapshot) {
+    return snapshot.durations().entrySet().stream()
+        .sorted(Map.Entry.comparingByKey())
+        .map(entry -> new HistogramPoint("span.homekit.request.duration", "s",
+            "Time to answer a HomeKit request", entry.getValue(),
+            Map.of("homekit.route", entry.getKey().label())))
+        .toList();
+  }
+
+  /** As {@link #request(List, List, long, long, Map, String)}, with no histograms. */
+  public static Map<String, Object> request(
+      final List<Point> points, final long nowNanos, final long startNanos, final Map<String, String> resource, final String version) {
+    return request(points, List.of(), nowNanos, startNanos, resource, version);
+  }
+
   /**
    * The OTLP JSON request. Points with the same name become one metric with several data points.
    *
-   * @param startNanos when cumulative sums started counting (the bridge's start)
+   * @param startNanos when cumulative sums and histograms started counting (the bridge's start)
    */
   public static Map<String, Object> request(
-      final List<Point> points, final long nowNanos, final long startNanos, final Map<String, String> resource, final String version) {
+      final List<Point> points, final List<HistogramPoint> histograms, final long nowNanos, final long startNanos,
+      final Map<String, String> resource, final String version) {
     final var metrics = new LinkedHashMap<String, Map<String, Object>>();
     for (final var point : points) {
       final var metric = metrics.computeIfAbsent(point.name(), name -> {
@@ -138,6 +198,34 @@ public final class OtlpMetrics {
       // OTLP JSON carries 64-bit integers as strings.
       dp.put("timeUnixNano", Long.toString(nowNanos));
       dp.put("asDouble", point.value());
+      dataPoints.add(dp);
+    }
+    for (final var point : histograms) {
+      final var metric = metrics.computeIfAbsent(point.name(), name -> {
+        final var m = new LinkedHashMap<String, Object>();
+        m.put("name", name);
+        m.put("unit", point.unit());
+        m.put("description", point.description());
+        final var data = new LinkedHashMap<String, Object>();
+        data.put("aggregationTemporality", CUMULATIVE);
+        data.put("dataPoints", new ArrayList<>());
+        m.put("histogram", data);
+        return m;
+      });
+      @SuppressWarnings("unchecked")
+      final var data = (Map<String, Object>) metric.get("histogram");
+      @SuppressWarnings("unchecked")
+      final var dataPoints = (List<Object>) data.get("dataPoints");
+      final var histogram = point.histogram();
+      final var dp = new LinkedHashMap<String, Object>();
+      dp.put("attributes", attributes(point.attributes()));
+      dp.put("startTimeUnixNano", Long.toString(startNanos));
+      dp.put("timeUnixNano", Long.toString(nowNanos));
+      // uint64 and fixed64 fields are strings in OTLP JSON, like the times.
+      dp.put("count", Long.toString(histogram.count()));
+      dp.put("sum", histogram.sum());
+      dp.put("bucketCounts", histogram.bucketCounts().stream().map(String::valueOf).toList());
+      dp.put("explicitBounds", histogram.bounds());
       dataPoints.add(dp);
     }
 

@@ -8,9 +8,11 @@ import io.github.chelin1974.spanhome.homekit.CircuitOutlet;
 import io.github.chelin1974.spanhome.homekit.FileAuthInfo;
 import io.github.chelin1974.spanhome.homekit.MdnsWatchdog;
 import io.github.chelin1974.spanhome.homekit.HomeKitNames;
+import io.github.chelin1974.spanhome.homekit.HomeKitSessions;
 import io.github.chelin1974.spanhome.homekit.LayoutVersion;
 import io.github.chelin1974.spanhome.homekit.NetworkAddresses;
 import io.github.chelin1974.spanhome.homekit.PowerSensor;
+import io.github.chelin1974.spanhome.homekit.TrackedHomekitHttpServer;
 import io.github.chelin1974.spanhome.metrics.OtlpExporter;
 import io.github.chelin1974.spanhome.web.DashboardModel;
 import io.github.chelin1974.spanhome.web.DashboardServer;
@@ -23,7 +25,7 @@ import io.github.chelin1974.spanhome.span.SpanReadings;
 import io.github.hapjava.accessories.HomekitAccessory;
 import io.github.hapjava.server.HomekitAccessoryCategories;
 import io.github.hapjava.server.impl.HomekitRoot;
-import io.github.hapjava.server.impl.HomekitServer;
+import io.github.hapjava.server.impl.HomekitRootFactory;
 import javax.jmdns.JmDNS;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -70,7 +72,8 @@ public final class SpanHomeBridge implements AutoCloseable {
       });
   private final CountDownLatch terminated = new CountDownLatch(1);
 
-  private HomekitServer server;
+  private final HomeKitSessions homekitSessions = new HomeKitSessions();
+  private TrackedHomekitHttpServer homekitServer;
   private HomekitRoot bridge;
   private final List<DashboardModel.PanelSource> dashboardPanels = new ArrayList<>();
   private OtlpExporter exporter;
@@ -130,14 +133,17 @@ public final class SpanHomeBridge implements AutoCloseable {
     }
     // The bridge creates the JmDNS instance itself rather than letting HAP-Java do it: a
     // delegate - the callback that fires when JmDNS gives up recovering - can only be
-    // installed on an instance we hold. HomekitServer(JmDNS, port) then advertises through
-    // it and binds HTTP to jmdns.getInetAddress(), which is this same address.
+    // installed on an instance we hold. The bridge then advertises through it, and the HomeKit
+    // server binds to jmdns.getInetAddress(), which is this same address.
     mdnsWatchdog = new MdnsWatchdog(address, this::onAdvertisementDead);
     jmdns = mdnsWatchdog.createJmDns(address);
     mdnsWatchdog.schedule(scheduler, MdnsWatchdog.DEFAULT_PROBE_INTERVAL);
-    server = new HomekitServer(jmdns, config.port);
+    homekitServer = new TrackedHomekitHttpServer(
+        jmdns.getInetAddress(), config.port, Runtime.getRuntime().availableProcessors(), homekitSessions);
     bridge =
-        server.createBridge(
+        HomekitRootFactory.createBridge(
+            homekitServer,
+            jmdns,
             authInfo,
             config.bridgeName,
             HomekitAccessoryCategories.BRIDGES,
@@ -212,7 +218,7 @@ public final class SpanHomeBridge implements AutoCloseable {
 
     config.otlpUri().ifPresentOrElse(
         uri -> {
-          exporter = new OtlpExporter(uri, model, Duration.ofSeconds(config.metricsIntervalSeconds), VERSION);
+          exporter = new OtlpExporter(uri, model, homekitSessions, Duration.ofSeconds(config.metricsIntervalSeconds), VERSION);
           exporter.start();
         },
         () -> log.info("metrics export is off; set \"prometheusUrl\" to record history"));
@@ -407,8 +413,8 @@ public final class SpanHomeBridge implements AutoCloseable {
     if (bridge != null) {
       bridge.stop();
     }
-    if (server != null) {
-      server.stop();
+    if (homekitServer != null) {
+      homekitServer.stop();
     }
     connections.forEach(SpanPanelConnection::close);
     if (jmdns != null) {

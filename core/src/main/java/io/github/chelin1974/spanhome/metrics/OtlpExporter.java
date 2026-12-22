@@ -1,6 +1,7 @@
 package io.github.chelin1974.spanhome.metrics;
 
 import tools.jackson.databind.ObjectMapper;
+import io.github.chelin1974.spanhome.homekit.HomeKitSessions;
 import io.github.chelin1974.spanhome.web.DashboardModel;
 import java.net.InetAddress;
 import java.net.URI;
@@ -9,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -34,6 +36,7 @@ public final class OtlpExporter implements AutoCloseable {
 
   private final URI endpoint;
   private final DashboardModel model;
+  private final HomeKitSessions homeKit;
   private final Duration interval;
   private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
   private final long startNanos = nanos(Instant.now());
@@ -51,9 +54,11 @@ public final class OtlpExporter implements AutoCloseable {
   private volatile boolean failing;
   private volatile Instant lastComplaint = Instant.EPOCH;
 
-  public OtlpExporter(final URI endpoint, final DashboardModel model, final Duration interval, final String version) {
+  public OtlpExporter(
+      final URI endpoint, final DashboardModel model, final HomeKitSessions homeKit, final Duration interval, final String version) {
     this.endpoint = endpoint;
     this.model = model;
+    this.homeKit = homeKit;
     this.interval = interval;
     resource.put("service.name", "span-home");
     resource.put("service.version", version);
@@ -79,13 +84,14 @@ public final class OtlpExporter implements AutoCloseable {
 
   /** Sends one request now. Returns true when the backend accepted it. */
   public boolean push() {
-    final var points = OtlpMetrics.collect(model);
-    if (points.isEmpty()) {
-      return false;
-    }
+    // Panel readings drop out while a panel is disconnected; the HomeKit series never do.
+    final var homeKitNow = homeKit.snapshot();
+    final var points = new ArrayList<>(OtlpMetrics.collect(model));
+    points.addAll(OtlpMetrics.homeKit(homeKitNow));
     String body;
     try {
-      body = MAPPER.writeValueAsString(OtlpMetrics.request(points, nanos(Instant.now()), startNanos, resource, resource.get("service.version")));
+      body = MAPPER.writeValueAsString(OtlpMetrics.request(points, OtlpMetrics.homeKitDurations(homeKitNow),
+          nanos(Instant.now()), startNanos, resource, resource.get("service.version")));
     } catch (Exception e) {
       complain("could not encode metrics: " + e.getMessage());
       return false;

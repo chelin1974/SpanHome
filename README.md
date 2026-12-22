@@ -527,6 +527,14 @@ becomes a suffix.
 | `span_battery_charge_percent` | Battery state of charge | `panel` |
 | `span_battery_power_watts` | Battery power, + while charging | `panel` |
 | `span_grid_connected` | 1 on grid, 0 during an outage | `panel` |
+| `span_homekit_connections` | Open HomeKit connections | `homekit_verified` (`true` once pair-verify is done) |
+| `span_homekit_connections_closed_total` | HomeKit connections closed (counter) | `homekit_verified` |
+| `span_homekit_requests_total` | HomeKit requests answered (counter) | `homekit_route`, `homekit_outcome` |
+| `span_homekit_request_duration_seconds` | Time to answer a HomeKit request (histogram) | `homekit_route` |
+| `span_homekit_events_total` | Change notifications offered to controllers (counter) | `homekit_delivered` |
+
+The `span_homekit_*` series describe the bridge itself, so they keep coming while a panel is
+offline. The Grafana dashboard has a **HomeKit** row built from them.
 
 Some queries to start with:
 
@@ -534,6 +542,7 @@ Some queries to start with:
 topk(5, avg_over_time(span_circuit_power_watts[1h]))      # biggest loads, last hour
 sum(increase(span_circuit_energy_joules_total[24h])) / 3.6e6     # kWh used in the last day
 min_over_time(span_grid_connected[7d]) == 0               # any outage this week
+max_over_time(span_homekit_connections{homekit_verified="true"}[30m]) == 0   # no hub connected for 30 min
 ```
 
 ## Configuration
@@ -582,7 +591,7 @@ which helps with long names: `"Master bed*"`, or `"Second: Lights*"` for one pan
 | The Home app doesn't find the bridge | Same network as your iPhone and Home hub, no guest Wi-Fi or VLAN in between. Check the advertised address in the log is your LAN IP; if not, set `bindAddress`. On Linux, open the firewall ports above. |
 | No setup code in the log | The bridge is already paired. To pair again, remove it in the Home app, stop the bridge, delete `span-home.state.json`, and start it. |
 | "panel … is not registered yet" | Run `--register` for that panel. |
-| Accessories show "No Response" | The bridge isn't running, or the machine is asleep. Check the log. If every accessory on the bridge went at once, look for `HomeKit advertisement is dead`: the bridge checks every minute that it still answers Bonjour queries for itself, and after three failures in a row it exits with status 70 so systemd, launchd, Docker or Kubernetes starts it afresh. |
+| Accessories show "No Response" | The bridge isn't running, or the machine is asleep. Check the log. If every accessory on the bridge went at once, look for `HomeKit advertisement is dead`: the bridge checks every minute that it still answers Bonjour queries for itself, and after three failures in a row it exits with status 70 so systemd, launchd, Docker or Kubernetes starts it afresh. If the bridge is discoverable and `/healthz` is OK, look at the HomeKit connection lines instead (`HomeKit connection opened`, `completed pair-verify`, `closed after`). Hubs that connect and close without completing pair-verify are being rejected; no lines at all means nothing is reaching the bridge. The Grafana **HomeKit** row shows the same thing over time. Save the log *before* restarting; in the image it is also kept in `/data/logs`. |
 | Breaker Board graphs are empty | Set `prometheusUrl` and check Prometheus is running: `curl -s localhost:9090/-/ready`. Graphs fill in as history is recorded. |
 | Grafana panels say "No data" | Check Prometheus has the data: `curl -s 'localhost:9090/api/v1/query?query=span_house_power_watts'`. Restart Grafana with `docker compose --profile grafana restart grafana`. |
 
@@ -594,6 +603,7 @@ which helps with long names: `"Master bed*"`, or `"Second: Lights*"` for one pan
 | `span-home.accessories.json` | A stable HomeKit ID per circuit | Rooms, names and automations are reset. |
 | `span-home.credentials.json` | Each panel's broker password and CA | Run `--register` again. |
 | `span-home.layout.json` | HomeKit's configuration number, raised when accessories change so iOS reloads them | Nothing: it is rebuilt on the next start. |
+| `logs/span-home.log` | The log as JSON lines, rolled at 10 MB and capped at 100 MB (container image only; set by `SPAN_LOG_FILE`) | Nothing, except the history of what happened before the last restart. |
 
 All of these are in `.gitignore`. The credentials file controls every breaker in the house:
 keep it owner-only.

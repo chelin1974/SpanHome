@@ -60,3 +60,6 @@ ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "/app/span-home-web.jar"]
 # leaving the bridge looking for a config beside the jar. An ENV rather than a CMD so compose
 # and Kubernetes inherit it without each having to pass it.
 ENV SPAN_CONFIG_FILE=/data/span-home.config.json
+# A JSON copy of the log, on the volume so it survives restarts. Rolled at 10 MB, capped at
+# 100 MB; see logging.* in application.yml. Set it empty to turn the file off.
+ENV SPAN_LOG_FILE=/data/logs/span-home.log

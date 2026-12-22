@@ -13,6 +13,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import io.github.chelin1974.spanhome.homekit.CircuitOutlet;
+import io.github.chelin1974.spanhome.homekit.HomeKitSessions;
 import io.github.chelin1974.spanhome.metrics.OtlpExporter;
 import io.github.chelin1974.spanhome.metrics.OtlpMetrics;
 import io.github.chelin1974.spanhome.metrics.OtlpMetrics.Point;
@@ -137,6 +138,41 @@ class MetricsAndDashboardTest {
   }
 
   @Test
+  @DisplayName("HomeKit series: gauges, counters and an OTLP histogram, sent even with every panel down")
+  void homeKitShape() throws Exception {
+    final var sessions = new HomeKitSessions();
+    final var hub = sessions.opened("/192.168.1.236:49474");
+    hub.verify();
+    hub.request(HomeKitSessions.Route.CHARACTERISTICS_READ, HomeKitSessions.Outcome.OK, 4_000_000);
+    sessions.opened("/192.168.1.71:49218").closed();
+    connected.set(false);
+
+    final var snapshot = sessions.snapshot();
+    final var points = new java.util.ArrayList<>(OtlpMetrics.collect(model));
+    points.addAll(OtlpMetrics.homeKit(snapshot));
+    assertTrue(points.stream().noneMatch(p -> p.name().startsWith("span.circuit")), "the panel is down");
+    final JsonNode json = MAPPER.valueToTree(OtlpMetrics.request(points, OtlpMetrics.homeKitDurations(snapshot),
+        2_000_000_000L, 1_000_000_000L, Map.of("service.name", "span-home"), "1.0.0"));
+
+    final var metrics = new java.util.HashMap<String, JsonNode>();
+    json.path("resourceMetrics").get(0).path("scopeMetrics").get(0).path("metrics")
+        .forEach(m -> metrics.put(m.path("name").asString(), m));
+
+    assertEquals(2, metrics.get("span.homekit.connections").path("gauge").path("dataPoints").size());
+    assertTrue(metrics.get("span.homekit.requests").path("sum").path("isMonotonic").asBoolean());
+
+    final var histogram = metrics.get("span.homekit.request.duration").path("histogram");
+    assertEquals(2, histogram.path("aggregationTemporality").asInt());
+    final var dp = histogram.path("dataPoints").get(0);
+    assertEquals("characteristics.read", dp.path("attributes").get(0).path("value").path("stringValue").asString());
+    assertEquals("1", dp.path("count").asString(), "uint64 goes out as a string");
+    assertEquals(HomeKitSessions.DURATION_BOUNDS.size(), dp.path("explicitBounds").size());
+    assertEquals(HomeKitSessions.DURATION_BOUNDS.size() + 1, dp.path("bucketCounts").size());
+    assertEquals("1", dp.path("bucketCounts").get(0).asString(), "4 ms lands in the first bucket");
+    assertEquals("1000000000", dp.path("startTimeUnixNano").asString());
+  }
+
+  @Test
   @DisplayName("the exporter posts application/json to the endpoint and reports success or failure")
   void exporterPosts() throws Exception {
     final var bodies = new CopyOnWriteArrayList<String>();
@@ -152,7 +188,7 @@ class MetricsAndDashboardTest {
     receiver.start();
     try {
       final URI endpoint = URI.create("http://127.0.0.1:" + receiver.getAddress().getPort() + "/api/v1/otlp/v1/metrics");
-      final var exporter = new OtlpExporter(endpoint, model, Duration.ofSeconds(15), "1.0.0");
+      final var exporter = new OtlpExporter(endpoint, model, new HomeKitSessions(), Duration.ofSeconds(15), "1.0.0");
       assertTrue(exporter.push());
       assertEquals("application/json", types.get(0));
       assertTrue(MAPPER.readTree(bodies.get(0)).has("resourceMetrics"));
@@ -168,7 +204,7 @@ class MetricsAndDashboardTest {
   @Test
   @DisplayName("an unreachable endpoint fails quietly")
   void exporterUnreachable() {
-    final var exporter = new OtlpExporter(URI.create("http://127.0.0.1:1/v1/metrics"), model, Duration.ofSeconds(15), "1.0.0");
+    final var exporter = new OtlpExporter(URI.create("http://127.0.0.1:1/v1/metrics"), model, new HomeKitSessions(), Duration.ofSeconds(15), "1.0.0");
     assertFalse(exporter.push());
     exporter.close();
   }
